@@ -2,6 +2,7 @@ import { clearAdminToken, getAdminToken, setAdminToken } from "./authStorage";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api/v1/admin/profit-loss";
 const AUTH_API_BASE = import.meta.env.VITE_AUTH_API_BASE_URL || "/api/v1/admin/auth";
+const TOURNAMENT_API_BASE = import.meta.env.VITE_TOURNAMENT_API_BASE_URL || "/api/v1/admin/tournaments";
 
 function authHeaders(extra = {}) {
   const token = getAdminToken();
@@ -179,4 +180,64 @@ export async function fetchAdminSession() {
     }
     throw error;
   }
+}
+
+async function tournamentRequest(path = "", options = {}) {
+  const url = new URL(`${TOURNAMENT_API_BASE}${path}`, window.location.origin);
+  const response = await fetch(url, {
+    ...options,
+    headers: authHeaders({
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    }),
+  });
+
+  if (!response.ok) {
+    throw await parseError(response);
+  }
+
+  const json = await response.json();
+  return json?.data ?? json;
+}
+
+export function fetchTournaments(variant = "all") {
+  const query = variant && variant !== "all" ? `?variant=${encodeURIComponent(variant)}` : "";
+  return tournamentRequest(query);
+}
+
+export function fetchTournamentDetail(tournamentId) {
+  return tournamentRequest(`/${encodeURIComponent(tournamentId)}`);
+}
+
+export function createTournament(payload) {
+  return tournamentRequest("", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateTournament(tournamentId, payload) {
+  return tournamentRequest(`/${encodeURIComponent(tournamentId)}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteTournament(tournamentId) {
+  return tournamentRequest(`/${encodeURIComponent(tournamentId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function startTournamentStage(tournamentId) {
+  return tournamentRequest(`/${encodeURIComponent(tournamentId)}/start-stage`, {
+    method: "POST",
+  });
+}
+
+export function cancelTournament(tournamentId, reason = "") {
+  return tournamentRequest(`/${encodeURIComponent(tournamentId)}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
 }

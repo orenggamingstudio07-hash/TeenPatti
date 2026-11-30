@@ -5733,6 +5733,21 @@ body.app-body-portrait-blocked {
   line-height: 1.3;
 }
 
+@media (max-width: 640px) {
+  .lobby-single__action {
+    padding: 10px 12px;
+    border-radius: 12px;
+  }
+
+  .lobby-single__action strong {
+    font-size: 12px;
+  }
+
+  .lobby-single__action span {
+    font-size: 10px;
+  }
+}
+
 @media (max-width: 440px) {
   .lobby-single__actions {
     grid-template-columns: 1fr;

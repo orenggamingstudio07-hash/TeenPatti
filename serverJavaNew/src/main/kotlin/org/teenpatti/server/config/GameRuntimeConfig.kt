@@ -15,6 +15,9 @@ import org.teenpatti.server.privateroom.PrivateRoomRealtimeGateway
 import org.teenpatti.server.platform.PlatformWalletService
 import org.teenpatti.server.publictable.PublicTableManager
 import org.teenpatti.server.publictable.MatchmakingCoordinator
+import org.teenpatti.server.tournament.TournamentEngine
+import org.teenpatti.server.tournament.TournamentRealtimeGateway
+import org.teenpatti.server.tournament.TournamentRepository
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -123,6 +126,34 @@ internal class GameRuntimeConfig {
             )
         manager.initialize()
         return manager
+    }
+
+    @Bean(destroyMethod = "shutdown")
+    fun tournamentEngine(
+        tournamentRepository: TournamentRepository,
+        gameVariantConfigs: Map<String, GameConfig>,
+        roundHistoryRepository: RoundHistoryRepository,
+        clockProvider: ClockProvider,
+        idGenerator: IdGenerator,
+        randomSource: RandomSource,
+        scheduler: Scheduler,
+        platformWalletService: PlatformWalletService,
+        tournamentRealtimeGateway: TournamentRealtimeGateway,
+    ): TournamentEngine {
+        val engine =
+            TournamentEngine(
+                repository = tournamentRepository,
+                variantConfigs = gameVariantConfigs,
+                roundHistoryRepository = roundHistoryRepository,
+                clockProvider = clockProvider,
+                idGenerator = idGenerator,
+                randomSource = randomSource,
+                scheduler = scheduler,
+                platformWalletService = platformWalletService,
+                realtimeGateway = tournamentRealtimeGateway,
+            )
+        engine.initialize()
+        return engine
     }
 
     private fun createGameConfig(

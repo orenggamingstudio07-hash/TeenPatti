@@ -385,3 +385,80 @@ export function stopAutoplay(variant) {
 export function buildEventSourceUrl(variant) {
   return buildApiUrl("/events", variant);
 }
+
+export function buildTournamentWebSocketUrl() {
+  const apiUrl = new URL(API_BASE);
+  const protocol = apiUrl.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${apiUrl.host}/ws/tournaments`;
+}
+
+export function fetchTournaments(variant = null) {
+  return request("/tournaments", {}, variant || null);
+}
+
+export function fetchTournamentDetail(tournamentId, playerId = null) {
+  const url = new URL(buildApiUrl(`/tournaments/${encodeURIComponent(tournamentId)}`, null));
+  if (playerId) {
+    url.searchParams.set("playerId", playerId);
+  }
+  return fetchJson(url.toString(), {
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export function fetchTournamentLeaderboard(tournamentId, playerId = null) {
+  const url = new URL(buildApiUrl(`/tournaments/${encodeURIComponent(tournamentId)}/leaderboard`, null));
+  if (playerId) {
+    url.searchParams.set("playerId", playerId);
+  }
+  return fetchJson(url.toString(), {
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export function registerForTournament(tournamentId, { playerName, clientSeed, platformSession = null } = {}) {
+  const platformFields = platformSession ? buildPlatformSessionPayload(platformSession, platformSession.gameId) : {};
+  return request(
+    `/tournaments/${encodeURIComponent(tournamentId)}/register`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        playerName,
+        clientSeed,
+        ...platformFields,
+      }),
+    },
+    null,
+  );
+}
+
+export function unregisterFromTournament(tournamentId, playerId, playerToken) {
+  return request(
+    `/tournaments/${encodeURIComponent(tournamentId)}/unregister`,
+    {
+      method: "POST",
+      body: JSON.stringify({ playerId, playerToken }),
+    },
+    null,
+  );
+}
+
+export function fetchTournamentSession(tournamentId, playerId, playerToken) {
+  const url = new URL(buildApiUrl(`/tournaments/${encodeURIComponent(tournamentId)}/session`, null));
+  url.searchParams.set("playerId", playerId);
+  url.searchParams.set("playerToken", playerToken);
+  return fetchJson(url.toString(), {
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export function performTournamentAction(tournamentId, playerId, playerToken, type, payload = {}) {
+  return request(
+    `/tournaments/${encodeURIComponent(tournamentId)}/action`,
+    {
+      method: "POST",
+      body: JSON.stringify({ playerId, playerToken, type, payload }),
+    },
+    null,
+  );
+}

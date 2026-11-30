@@ -1,10 +1,21 @@
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+  { id: "tournaments", label: "Tournaments", icon: "tournaments" },
   { id: "platforms", label: "Platforms", icon: "platforms" },
   { id: "profit-loss", label: "Profit & Loss", icon: "profit" },
 ];
 
 function NavIcon({ name }) {
+  if (name === "tournaments") {
+    return (
+      <svg className="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M6 4h12v4a6 6 0 0 1-12 0V4Z" strokeLinejoin="round" />
+        <path d="M6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M12 14v5M8 19h8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
   if (name === "dashboard") {
     return (
       <svg className="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">

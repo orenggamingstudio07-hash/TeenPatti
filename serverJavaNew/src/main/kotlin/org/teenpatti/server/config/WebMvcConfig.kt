@@ -14,7 +14,7 @@ internal class WebMvcConfig {
                 val origins = env.clientOrigins()
                 registry.addMapping("/api/**")
                     .allowedOrigins(*origins)
-                    .allowedMethods("GET", "POST", "OPTIONS")
+                    .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                     .allowedHeaders("*")
                     .allowCredentials(false)
                     .maxAge(3600)

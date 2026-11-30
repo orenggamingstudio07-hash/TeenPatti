@@ -1570,6 +1570,13 @@ export default function GameClient({
                     <div className="hidden md:flex items-center gap-2">
                       <button
                         type="button"
+                        onClick={() => router.push(withLaunchQuery("/tournaments"))}
+                        className="rounded-xl border border-[#efc24e]/60 bg-gradient-to-b from-[#ffe28a] to-[#c98e1f] px-3.5 py-1.5 text-xs lg:text-sm font-extrabold text-[#2a1300] shadow-[0_4px_12px_rgba(0,0,0,0.25)] transition-transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
+                      >
+                        🏆 Tournaments
+                      </button>
+                      <button
+                        type="button"
                         onClick={handleOpenCreateCustomRoom}
                         className="rounded-xl border border-[#efc24e]/50 bg-gradient-to-b from-[#ffd973] to-[#c98e1f] px-3.5 py-1.5 text-xs lg:text-sm font-extrabold text-[#2a1300] shadow-[0_4px_12px_rgba(0,0,0,0.25)] transition-transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
                       >
@@ -1626,6 +1633,15 @@ export default function GameClient({
               <LobbyRulesModal open={lobbyRulesOpen} onClose={closeLobbyRules} />
 
               <div className="lobby-main">
+                <div className="mb-3 flex justify-center md:hidden">
+                  <button
+                    type="button"
+                    onClick={() => router.push(withLaunchQuery("/tournaments"))}
+                    className="rounded-xl border border-[#efc24e]/60 bg-gradient-to-b from-[#ffe28a] to-[#c98e1f] px-4 py-2 text-xs font-extrabold text-[#2a1300] shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
+                  >
+                    🏆 Tournaments &amp; Leaderboard
+                  </button>
+                </div>
                 <section className="lobby-grid" aria-label="Game variants">
                   {VARIANT_OPTIONS.map((variant) => (
                     <VariantCard

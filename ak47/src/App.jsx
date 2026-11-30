@@ -1,8 +1,10 @@
 import ButtonClickSound from "./components/ButtonClickSound";
 import GameClient from "./components/GameClient";
 import PlatformTransactionHistoryScreen from "./components/PlatformTransactionHistoryScreen";
+import TournamentsScreen from "./components/TournamentsScreen";
 import { GAME_VARIANT } from "./config/variant";
-import { useAppLocation } from "./lib/navigation";
+import { navigatePush, useAppLocation } from "./lib/navigation";
+import { withLaunchQuery } from "./lib/platformLaunch";
 
 export default function App() {
   const { pathname, search } = useAppLocation();
@@ -16,6 +18,15 @@ export default function App() {
     content = <PlatformTransactionHistoryScreen initialTab="debit" />;
   } else if (normalizedPath === "/transactions/credit") {
     content = <PlatformTransactionHistoryScreen initialTab="credit" />;
+  } else if (normalizedPath === "/tournaments") {
+    content = (
+      <TournamentsScreen
+        variantId={GAME_VARIANT.id}
+        variantLabel={GAME_VARIANT.label}
+        initialTournamentId={searchParams.get("tournamentId") || null}
+        onBack={() => navigatePush(withLaunchQuery("/"))}
+      />
+    );
   } else {
     const roomCode = String(searchParams.get("room") || searchParams.get("roomCode") || "")
       .trim()

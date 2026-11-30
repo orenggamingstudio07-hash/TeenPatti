@@ -1593,6 +1593,14 @@ export default function GameClient({
                   <div className="lobby-single__actions">
                     <button
                       type="button"
+                      onClick={() => navigatePush(withLaunchQuery("/tournaments"))}
+                      className="lobby-single__action lobby-single__action--gold"
+                    >
+                      <strong>Tournaments</strong>
+                      <span>3-round {GAME_VARIANT.label} knockout &amp; leaderboard</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={handleOpenCreateCustomRoom}
                       className="lobby-single__action lobby-single__action--gold"
                     >

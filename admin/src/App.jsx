@@ -13,11 +13,15 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PlatformsPage } from "./pages/PlatformsPage";
 import { ProfitLossPage } from "./pages/ProfitLossPage";
+import { TournamentDetailPage } from "./pages/TournamentDetailPage";
+import { TournamentFormPage } from "./pages/TournamentFormPage";
+import { TournamentsPage } from "./pages/TournamentsPage";
 
 function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [admin, setAdmin] = useState(null);
   const [activePage, setActivePage] = useState("dashboard");
+  const [selectedTournamentId, setSelectedTournamentId] = useState(null);
   const [profitLossSection, setProfitLossSection] = useState("games");
   const [playerFilter, setPlayerFilter] = useState("all");
   const [operatorFilter, setOperatorFilter] = useState("all");
@@ -375,6 +379,10 @@ function App() {
 
   const pageMeta = {
     dashboard: { title: "Dashboard", hint: "Live overview" },
+    tournaments: { title: "Tournaments", hint: "3-round knockout & leaderboard" },
+    "tournament-create": { title: "Add Tournament", hint: "Create a new 3-round tournament" },
+    "tournament-edit": { title: "Edit Tournament", hint: "Update tournament settings" },
+    "tournament-detail": { title: "Tournament Details", hint: "Live tables, bracket & leaderboard" },
     platforms: { title: "Platforms", hint: "Per-partner breakdown" },
     "profit-loss": { title: "Profit & Loss", hint: "Games, users & filters" },
   }[activePage] || { title: "Admin", hint: "" };
@@ -399,7 +407,7 @@ function App() {
   return (
     <div className="flex min-h-screen text-[var(--color-ink)]">
       <Sidebar
-        activePage={activePage}
+        activePage={activePage.startsWith("tournament") ? "tournaments" : activePage}
         onNavigate={handleNavigate}
         mobileOpen={mobileOpen}
         onClose={() => setMobileOpen(false)}
@@ -483,6 +491,69 @@ function App() {
               onOpenPlatforms={() => setActivePage("platforms")}
               onSelectOperator={(operatorId) => openProfitLossForOperator(operatorId)}
               onSelectGame={setSelectedGame}
+            />
+          ) : null}
+
+          {activePage === "tournaments" ? (
+            <TournamentsPage
+              currency={summary?.currency || dashboardSummary?.currency || "INR"}
+              onAddTournament={() => {
+                setSelectedTournamentId(null);
+                setActivePage("tournament-create");
+              }}
+              onEditTournament={(id) => {
+                setSelectedTournamentId(id);
+                setActivePage("tournament-edit");
+              }}
+              onViewTournament={(id) => {
+                setSelectedTournamentId(id);
+                setActivePage("tournament-detail");
+              }}
+            />
+          ) : null}
+
+          {activePage === "tournament-create" ? (
+            <TournamentFormPage
+              mode="create"
+              currency={summary?.currency || dashboardSummary?.currency || "INR"}
+              onBack={() => setActivePage("tournaments")}
+              onSaved={(created) => {
+                setSelectedTournamentId(created?.id || null);
+                setActivePage(created?.id ? "tournament-detail" : "tournaments");
+              }}
+            />
+          ) : null}
+
+          {activePage === "tournament-edit" ? (
+            <TournamentFormPage
+              mode="edit"
+              tournamentId={selectedTournamentId}
+              currency={summary?.currency || dashboardSummary?.currency || "INR"}
+              onBack={() => setActivePage("tournaments")}
+              onOpenDetails={(id) => {
+                setSelectedTournamentId(id);
+                setActivePage("tournament-detail");
+              }}
+              onSaved={(updated) => {
+                setSelectedTournamentId(updated?.id || selectedTournamentId);
+                setActivePage("tournament-detail");
+              }}
+            />
+          ) : null}
+
+          {activePage === "tournament-detail" ? (
+            <TournamentDetailPage
+              tournamentId={selectedTournamentId}
+              currency={summary?.currency || dashboardSummary?.currency || "INR"}
+              onBack={() => setActivePage("tournaments")}
+              onEdit={(id) => {
+                setSelectedTournamentId(id);
+                setActivePage("tournament-edit");
+              }}
+              onDeleted={() => {
+                setSelectedTournamentId(null);
+                setActivePage("tournaments");
+              }}
             />
           ) : null}
 

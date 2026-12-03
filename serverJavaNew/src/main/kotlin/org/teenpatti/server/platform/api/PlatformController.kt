@@ -78,7 +78,7 @@ internal class PlatformController(
         request: HttpServletRequest,
     ): Map<String, Any?> {
         val session = authenticatePlatformSession(body)
-        return ApiSupport.ok(privateRoomManager.joinPlatformRoom(body.roomCode, session, body.clientSeed, clientIp(request)))
+        return ApiSupport.ok(privateRoomManager.joinPlatformRoom(body.roomCode, session, body.clientSeed, clientIp(request), body.variant))
     }
 
     @PostMapping("/transactions/debit")
@@ -222,6 +222,7 @@ internal class PlatformJoinPrivateRoomRequest(
     override val gameId: Int? = null,
     val roomCode: String? = null,
     val clientSeed: String? = null,
+    val variant: String? = null,
     override val gid: Any? = null,
     override val partnerCode: String? = null,
     override val partner_code: String? = null,

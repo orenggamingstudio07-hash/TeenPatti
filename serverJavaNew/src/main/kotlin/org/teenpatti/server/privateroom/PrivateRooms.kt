@@ -1,5 +1,6 @@
 package org.teenpatti.server.privateroom
 
+import org.teenpatti.server.common.ApiSupport
 import org.teenpatti.server.common.AppException
 import org.teenpatti.server.common.ClockProvider
 import org.teenpatti.server.common.IdGenerator
@@ -889,6 +890,8 @@ internal class PrivateRoom(
         return config
     }
 
+    fun variantId(): String = currentVariantId()
+
     private fun currentVariantId(): String = (state.config?.variant?.get("id") as? String)?.trim()?.lowercase().orEmpty().ifBlank { "classic" }
 
     private fun createRoomConfig(roomCode: String, variantId: String?, bootAmount: Int?): GameConfig {
@@ -1038,29 +1041,57 @@ internal class PrivateRoomManager(
     }
 
     @Synchronized
-    fun joinRoom(roomCode: String?, playerName: String?, clientSeed: String?): Map<String, Any?> {
+    fun joinRoom(roomCode: String?, playerName: String?, clientSeed: String?, expectedVariant: String? = null): Map<String, Any?> {
         val room = getRoom(roomCode, true)
+        ensureVariantMatches(room, expectedVariant)
         val issued = room.addPlayer(playerName, clientSeed)
         trackRoom(room)
         return buildRoomResponse(room, issued.player, issued.rawToken)
     }
 
     @Synchronized
-    fun joinPlatformRoom(roomCode: String?, platformSession: PlatformSession, clientSeed: String?, ip: String?): Map<String, Any?> {
+    fun joinPlatformRoom(
+        roomCode: String?,
+        platformSession: PlatformSession,
+        clientSeed: String?,
+        ip: String?,
+        expectedVariant: String? = null,
+    ): Map<String, Any?> {
         val room = getRoom(roomCode, true)
+        ensureVariantMatches(room, expectedVariant)
         val issued = room.addPlatformPlayer(platformSession, clientSeed, ip)
         trackRoom(room)
         return buildRoomResponse(room, issued.player, issued.rawToken)
     }
 
     @Synchronized
-    fun getSession(roomCode: String?, playerId: String, playerToken: String): Map<String, Any?> {
+    fun getSession(
+        roomCode: String?,
+        playerId: String,
+        playerToken: String,
+        expectedVariant: String? = null,
+    ): Map<String, Any?> {
         val room = getRoom(roomCode, false)
+        ensureVariantMatches(room, expectedVariant)
         val player = room.validatePlayerSession(playerId, playerToken)
         room.markPlayerSeen(playerId, true)
         room.persist()
         trackRoom(room)
         return buildRoomResponse(room, player, playerToken)
+    }
+
+    private fun ensureVariantMatches(room: PrivateRoom, expectedVariant: String?) {
+        val raw = expectedVariant?.trim()?.takeIf { it.isNotBlank() } ?: return
+        val normalizedExpected = ApiSupport.normalizeVariantId(raw)
+        val actualVariant = room.variantId()
+        if (actualVariant != normalizedExpected) {
+            val actualLabel = variantConfigs[actualVariant]?.variant?.label ?: actualVariant.uppercase()
+            val expectedLabel = variantConfigs[normalizedExpected]?.variant?.label ?: normalizedExpected.uppercase()
+            throw AppException.badRequest(
+                "private_room_variant_mismatch",
+                "This room code belongs to $actualLabel and cannot be joined from $expectedLabel.",
+            )
+        }
     }
 
     @Synchronized

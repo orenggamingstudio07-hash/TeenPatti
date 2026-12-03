@@ -126,7 +126,7 @@ export function createPrivateRoom(roomName, playerName, clientSeed, variant = DE
   );
 }
 
-export function joinPrivateRoom(roomCode, playerName, clientSeed) {
+export function joinPrivateRoom(roomCode, playerName, clientSeed, variant = DEFAULT_VARIANT_ID) {
   return request(
     "/private-rooms/join",
     {
@@ -135,6 +135,7 @@ export function joinPrivateRoom(roomCode, playerName, clientSeed) {
         roomCode,
         playerName,
         clientSeed,
+        ...(variant ? { variant } : {}),
       }),
     },
     null,
@@ -165,7 +166,13 @@ export function createPlatformPrivateRoom(
   );
 }
 
-export function joinPlatformPrivateRoom(tokenOrSession, gameId, roomCode, clientSeed) {
+export function joinPlatformPrivateRoom(
+  tokenOrSession,
+  gameId,
+  roomCode,
+  clientSeed,
+  variant = DEFAULT_VARIANT_ID,
+) {
   return request(
     "/platform/private-rooms/join",
     {
@@ -174,16 +181,20 @@ export function joinPlatformPrivateRoom(tokenOrSession, gameId, roomCode, client
         ...buildPlatformSessionPayload(tokenOrSession, gameId),
         roomCode,
         clientSeed,
+        ...(variant ? { variant } : {}),
       }),
     },
     null,
   );
 }
 
-export function fetchPrivateRoomSession(roomCode, playerId, playerToken) {
+export function fetchPrivateRoomSession(roomCode, playerId, playerToken, variant = DEFAULT_VARIANT_ID) {
   const url = new URL(buildApiUrl(`/private-rooms/${encodeURIComponent(roomCode)}/session`, null));
   url.searchParams.set("playerId", playerId);
   url.searchParams.set("playerToken", playerToken);
+  if (variant) {
+    url.searchParams.set("variant", variant);
+  }
 
   return fetchJson(url.toString(), {
     headers: {

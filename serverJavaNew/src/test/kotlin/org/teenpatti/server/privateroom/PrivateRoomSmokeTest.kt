@@ -620,5 +620,27 @@ internal class PrivateRoomSmokeTest {
         assertEquals(2, players.size)
         assertEquals("Player", players[1]["name"])
     }
+
+    @Test
+    fun privateRoomRejectsJoiningFromDifferentVariant() {
+        val repository = InMemoryPrivateRoomRepository()
+        val manager = privateRoomManager(repository, InMemoryRoundHistoryRepository(), FixedClock(), ManualScheduler())
+        manager.initialize()
+
+        val created = manager.createRoom("AK47 Lounge", "Host", "seed-host", "ak47", null)
+        val roomCode = created["roomCode"] as String
+
+        val mismatch =
+            assertThrows(AppException::class.java) {
+                manager.joinRoom(roomCode, "Guest", "seed-guest", "classic")
+            }
+        assertEquals("private_room_variant_mismatch", mismatch.code)
+
+        // Joining from the matching variant succeeds
+        val joined = manager.joinRoom(roomCode, "Guest", "seed-guest", "ak47")
+        val joinedState = privateRoomState(joined)
+        val players = joinedState["players"] as List<Map<String, Any?>>
+        assertEquals(2, players.size)
+    }
 }
 

@@ -514,9 +514,10 @@ export function usePrivateRoom(initialRoomCode = "", enabled = true) {
             platformContext,
             platformContext.gameId,
             code,
-            clientSeed
+            clientSeed,
+            DEFAULT_VARIANT_ID
           )
-        : await joinPrivateRoom(code, playerName, clientSeed);
+        : await joinPrivateRoom(code, playerName, clientSeed, DEFAULT_VARIANT_ID);
 
       const sessionData = {
         roomCode: code,

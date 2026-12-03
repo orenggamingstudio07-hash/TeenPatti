@@ -34,6 +34,7 @@ internal class PrivateRoomController(
                 body?.roomCode,
                 body?.playerName,
                 body?.clientSeed,
+                body?.variant,
             ),
         )
 
@@ -42,7 +43,8 @@ internal class PrivateRoomController(
         @PathVariable roomCode: String,
         @RequestParam playerId: String,
         @RequestParam playerToken: String,
-    ): Map<String, Any?> = ApiSupport.ok(privateRoomManager.getSession(roomCode, playerId, playerToken))
+        @RequestParam(required = false) variant: String?,
+    ): Map<String, Any?> = ApiSupport.ok(privateRoomManager.getSession(roomCode, playerId, playerToken, variant))
 
     @PostMapping("/{roomCode}/leave")
     fun leaveRoom(

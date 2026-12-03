@@ -2,7 +2,7 @@ export const GAME_VARIANT = {
   id: "flipper",
   label: "Flipper",
   title: "Teen Patti Flipper",
-  tagline: "4-Card Dynamic Joker Table",
+  tagline: "4 Cards & Blue Flipper Wild",
   summary: "4 cards dealt; public and folded reserve cards add joker ranks.",
   rulesIntro:
     "In Flipper Teen Patti, every player receives 4 cards including a special blue Flipper card, while public and folded reserve cards dynamically unlock joker ranks.",

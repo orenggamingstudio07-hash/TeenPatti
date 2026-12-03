@@ -2,7 +2,7 @@ export const GAME_VARIANT = {
   id: "classic",
   label: "Classic",
   title: "Teen Patti Classic",
-  tagline: "Traditional 3-Card Casino Table",
+  tagline: "Classic 3-Card Teen Patti",
   summary: "Standard Teen Patti rules and table flow.",
   rulesIntro:
     "Play traditional 3-card Teen Patti with blind and seen betting, sideshows, and showdowns.",

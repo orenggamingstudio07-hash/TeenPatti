@@ -2,7 +2,7 @@ export const GAME_VARIANT = {
   id: "muflis",
   label: "Muflis",
   title: "Teen Patti Muflis",
-  tagline: "Lowball Inverted Rankings",
+  tagline: "Lowest Hand Wins the Pot",
   summary: "Lowest hand wins.",
   rulesIntro:
     "In Muflis (Lowball) Teen Patti, hand rankings are completely reversed — the weakest classic hand becomes the winning hand.",

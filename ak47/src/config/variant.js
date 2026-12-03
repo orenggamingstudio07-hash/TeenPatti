@@ -2,7 +2,7 @@ export const GAME_VARIANT = {
   id: "ak47",
   label: "AK47",
   title: "Teen Patti AK47",
-  tagline: "Wildcard Joker Edition",
+  tagline: "A, K, 4 & 7 are Jokers",
   summary: "A, K, 4, and 7 are jokers.",
   rulesIntro:
     "In AK47 Teen Patti, every Ace, King, 4, and 7 acts as a wildcard joker that can stand in for any card to make your strongest 3-card hand.",

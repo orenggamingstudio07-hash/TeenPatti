@@ -157,8 +157,13 @@ function StatusBanner({ title, message, tone = "default", timerLabel = null }) {
 
 const LOBBY_MENU_OPTIONS = [
   {
+    id: "tournaments",
+    label: "Tournaments",
+    hint: "3-round knockout & leaderboard",
+  },
+  {
     id: "custom_room",
-    label: "Custom Room",
+    label: "Private Room",
     hint: "Create or join with code",
   },
   {
@@ -583,37 +588,40 @@ function AceFan() {
   );
 }
 
-function SingleVariantHeroCard({ title, tagline, summary, bootAmount, currency = "INR", lang = "en", onClick }) {
+const TRIPLE_ACE_HERO_CARDS = [
+  { rank: "A", suit: "♣", tone: "black", angle: -18, x: -38, y: 12 },
+  { rank: "A", suit: "♥", tone: "red", angle: 0, x: 0, y: 0 },
+  { rank: "A", suit: "♠", tone: "black", angle: 18, x: 38, y: 12 },
+];
+
+function VariantHeroCards() {
   return (
-    <button type="button" className="variant-card lobby-single__card" onClick={onClick}>
-      <AceFan />
-
-      <span className="variant-card__body">
-        <span className="lobby-single__eyebrow">{tagline}</span>
-        <strong className="variant-card__title">{title}</strong>
-        {summary ? <span className="variant-card__summary">{summary}</span> : null}
-        <span className="lobby-single__meta">
-          <span className="lobby-single__cta">Play Public Table</span>
-          {typeof bootAmount === "number" ? (
-            <span className="lobby-single__boot">
-              Boot {formatCurrencyAmount(bootAmount, currency, lang)}
-            </span>
-          ) : null}
-        </span>
-      </span>
-
-      <span className="variant-card__chip" aria-hidden="true">
-        <Image
-          src="/newAssets/chip.png"
-          alt=""
-          width={40}
-          height={36}
-          sizes="40px"
-          className="object-contain"
-          style={{ width: "100%", height: "auto" }}
-        />
-      </span>
-    </button>
+    <div className="variant-lobby__cards" aria-hidden="true">
+      {TRIPLE_ACE_HERO_CARDS.map((card, index) => (
+        <div
+          key={`${card.rank}-${card.suit}-${index}`}
+          className={`variant-lobby__card ${
+            card.tone === "red" ? "is-red" : "is-black"
+          }`}
+          style={{
+            "--card-angle": `${card.angle}deg`,
+            "--card-x": `${card.x}px`,
+            "--card-y": `${card.y}px`,
+            zIndex: index + 1,
+          }}
+        >
+          <span className="variant-lobby__card-corner variant-lobby__card-corner--top">
+            <b>{card.rank}</b>
+            <i>{card.suit}</i>
+          </span>
+          <span className="variant-lobby__card-center">{card.suit}</span>
+          <span className="variant-lobby__card-corner variant-lobby__card-corner--bottom">
+            <b>{card.rank}</b>
+            <i>{card.suit}</i>
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -1053,6 +1061,11 @@ export default function GameClient({
 
   function handleMenuAction(actionId) {
     setLobbyMenuOpen(false);
+
+    if (actionId === "tournaments") {
+      navigatePush(withLaunchQuery("/tournaments"));
+      return;
+    }
 
     if (actionId === "custom_room") {
       setCustomRoomInitialMode("create");
@@ -1498,10 +1511,7 @@ export default function GameClient({
       pageContent = (
         <main className={`casino-page ${screen === "table" ? "casino-page-table" : "casino-page-menu"}`}>
           {screen === "menu" ? (
-            <section className="lobby relative z-[1] flex h-dvh w-full flex-col overflow-hidden">
-              <div className="lobby__glow lobby__glow--a" aria-hidden="true" />
-              <div className="lobby__glow lobby__glow--b" aria-hidden="true" />
-
+            <section className="variant-lobby relative z-[1] flex h-dvh w-full flex-col overflow-hidden">
               <header className="lobby-topbar">
                 <span className="lobby-topbar__avatar">
                   <Image
@@ -1520,23 +1530,6 @@ export default function GameClient({
                   </div>
 
                   <div className="lobby-topbar__center">
-                    <div className="hidden md:flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleOpenCreateCustomRoom}
-                        className="rounded-xl border border-[#efc24e]/50 bg-gradient-to-b from-[#ffd973] to-[#c98e1f] px-3.5 py-1.5 text-xs lg:text-sm font-extrabold text-[#2a1300] shadow-[0_4px_12px_rgba(0,0,0,0.25)] transition-transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
-                      >
-                        Create Room
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleOpenJoinCustomRoom}
-                        className="rounded-xl border border-white/20 bg-gradient-to-b from-white/15 to-white/5 px-3.5 py-1.5 text-xs lg:text-sm font-extrabold text-white shadow-[0_4px_12px_rgba(0,0,0,0.25)] transition-transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
-                      >
-                        Join with Code
-                      </button>
-                    </div>
-
                     <span className="lobby-topbar__wallet">
                       <Image
                         src="/newAssets/chip.png"
@@ -1578,57 +1571,57 @@ export default function GameClient({
 
               <LobbyRulesModal open={lobbyRulesOpen} onClose={closeLobbyRules} />
 
-              <div className="lobby-main lobby-main--single">
-                <section className="lobby-single" aria-label={GAME_VARIANT.title}>
-                  <SingleVariantHeroCard
-                    title={GAME_VARIANT.title}
-                    tagline={GAME_VARIANT.tagline}
-                    summary={GAME_VARIANT.summary}
-                    bootAmount={globalBootAmount}
-                    currency={activeCurrency}
-                    lang={activeLang}
-                    onClick={handlePlayPublicTable}
-                  />
+              <div className="variant-lobby__body">
+                <div className="variant-lobby__hero" aria-label={GAME_VARIANT.title}>
+                  <VariantHeroCards variantId={GAME_VARIANT.id} />
 
-                  <div className="lobby-single__actions">
+                  <h1 className="variant-lobby__title">{GAME_VARIANT.title}</h1>
+
+                  <div className="variant-lobby__divider" aria-hidden="true">
+                    <span className="variant-lobby__divider-line" />
+                    <svg className="variant-lobby__spade" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 2C9.2 6.1 4 9.5 4 13.7 4 16.5 6.2 18.5 8.8 18.5c1.2 0 2.2-.5 2.7-1.2-.2 1.8-.9 3.4-2.1 4.7h5.2c-1.2-1.3-1.9-2.9-2.1-4.7.5.7 1.5 1.2 2.7 1.2 2.6 0 4.8-2 4.8-4.8C20 9.5 14.8 6.1 12 2Z" />
+                    </svg>
+                    <span className="variant-lobby__divider-line" />
+                  </div>
+
+                  <p className="variant-lobby__tagline">{GAME_VARIANT.tagline}</p>
+
+                  <div className="variant-lobby__actions">
                     <button
                       type="button"
-                      onClick={() => navigatePush(withLaunchQuery("/tournaments"))}
-                      className="lobby-single__action lobby-single__action--gold"
+                      onClick={handlePlayPublicTable}
+                      className="variant-lobby__btn variant-lobby__btn--play"
                     >
-                      <strong>Tournaments</strong>
-                      <span>3-round {GAME_VARIANT.label} knockout &amp; leaderboard</span>
+                      <svg className="variant-lobby__btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M7.5 4.8c0-1.1 1.2-1.8 2.2-1.2l10.6 7.2c.8.5.8 1.8 0 2.3L9.7 20.3c-1 .6-2.2-.1-2.2-1.2V4.8Z" />
+                      </svg>
+                      <span>Play</span>
                     </button>
+
                     <button
                       type="button"
                       onClick={handleOpenCreateCustomRoom}
-                      className="lobby-single__action lobby-single__action--gold"
+                      className="variant-lobby__btn variant-lobby__btn--outline"
                     >
-                      <strong>Create Room</strong>
-                      <span>Host a private {GAME_VARIANT.label} table</span>
+                      <svg className="variant-lobby__btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M12 11a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Zm-6.2 1.2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm12.4 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM12 12.8c-3.1 0-5.6 1.7-5.6 3.9V18c0 .6.4 1 1 1h9.2c.6 0 1-.4 1-1v-1.3c0-2.2-2.5-3.9-5.6-3.9Zm-6.4 1.1c-2.1.2-3.6 1.4-3.6 3v1.1c0 .5.4 1 1 1h2.4c-.2-.4-.3-.9-.3-1.4v-1c0-.6.2-1.2.5-1.7Zm12.8 0c.3.5.5 1.1.5 1.7v1c0 .5-.1 1-.3 1.4H21c.6 0 1-.5 1-1v-1.1c0-1.6-1.5-2.8-3.6-3Z" />
+                      </svg>
+                      <span>Private Room</span>
                     </button>
+
                     <button
                       type="button"
-                      onClick={handleOpenJoinCustomRoom}
-                      className="lobby-single__action"
+                      onClick={() => navigatePush(withLaunchQuery("/tournaments"))}
+                      className="variant-lobby__btn variant-lobby__btn--outline"
                     >
-                      <strong>Join with Code</strong>
-                      <span>Enter a friend&apos;s room code</span>
+                      <svg className="variant-lobby__btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M6 3h12v2h3v3.5c0 2.5-1.8 4.6-4.2 5-.7 1.4-2 2.4-3.6 2.8V19h3.3v2H7.5v-2h3.3v-2.7c-1.6-.4-2.9-1.4-3.6-2.8C4.8 13.1 3 11 3 8.5V5h3V3Zm-1 4v1.5c0 1.4.9 2.5 2.1 2.9-.1-.6-.1-1.2-.1-1.9V7H5Zm14 0h-2v2.5c0 .7 0 1.3-.1 1.9 1.2-.4 2.1-1.5 2.1-2.9V7Z" />
+                      </svg>
+                      <span>Tournaments</span>
                     </button>
                   </div>
-
-                  {platformCloseUrl ? (
-                    <div className="lobby-exit">
-                      <button
-                        type="button"
-                        className="lobby-exit__button"
-                        onClick={() => exitGame(platformCloseUrl)}
-                      >
-                        Home / Exit
-                      </button>
-                    </div>
-                  ) : null}
-                </section>
+                </div>
               </div>
 
               <div className="sr-only" aria-live="polite">

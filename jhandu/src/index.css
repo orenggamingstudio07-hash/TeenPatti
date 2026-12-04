@@ -1723,7 +1723,7 @@ body.app-body-portrait-blocked {
 }
 
 .shared-jokers-tray .shared-jokers-tray__card.playing-card.compact .absolute.inset-0 {
-  font-size: 11px !important;
+  font-size: 9px !important;
 }
 
 @media (min-width: 640px) {
@@ -1740,7 +1740,7 @@ body.app-body-portrait-blocked {
   }
 
   .shared-jokers-tray .shared-jokers-tray__card.playing-card.compact .absolute.inset-0 {
-    font-size: 14px !important;
+    font-size: 11px !important;
   }
 }
 
@@ -5967,7 +5967,7 @@ body.app-body-portrait-blocked {
 }
 
 .variant-lobby__card-center {
-  font-size: 40px;
+  font-size: 32px;
   line-height: 1;
 }
 

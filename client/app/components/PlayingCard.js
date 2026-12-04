@@ -17,9 +17,9 @@ export default function PlayingCard({ card, revealed, compact = false, className
   const sizeClasses = compact
     ? "playing-card compact h-[52px] w-[36px] rounded-[6px] sm:h-[60px] sm:w-[42px]"
     : "playing-card h-[84px] w-[58px] rounded-[10px] sm:h-[96px] sm:w-[66px]";
-  const rankClass = compact ? "text-[8px] leading-none sm:text-[9px]" : "text-sm leading-none sm:text-base";
-  const cornerSuitClass = compact ? "text-[8px] leading-none sm:text-[9px]" : "text-base leading-none";
-  const suitClass = compact ? "text-[1.05rem] sm:text-[1.2rem]" : "text-[2rem] sm:text-[2.35rem]";
+  const rankClass = compact ? "text-[7.5px] leading-none sm:text-[8.5px]" : "text-[13px] leading-none sm:text-[15px]";
+  const cornerSuitClass = compact ? "text-[6px] leading-none sm:text-[7px]" : "text-[11px] leading-none sm:text-[12px]";
+  const suitClass = compact ? "text-[0.72rem] sm:text-[0.82rem]" : "text-[1.45rem] sm:text-[1.65rem]";
   const isJokerCard = card.cardAccent === "joker";
   const isReserveCard = card.cardAccent === "reserve";
   const isFlipperCard = card.cardAccent === "flipper";
@@ -126,15 +126,15 @@ export default function PlayingCard({ card, revealed, compact = false, className
         ].join(" ")}
         style={mergedStyle}
       >
-        <div className={`playing-card__corner absolute left-[3px] top-[3px] flex flex-col font-black ${inkClass}`}>
+        <div className={`playing-card__corner absolute left-[2.5px] top-[2px] flex flex-col items-center gap-[1px] font-black leading-none ${inkClass}`}>
           <span className={rankClass}>{card.rank}</span>
           {centerSuitOnly ? null : <span className={cornerSuitClass}>{suitSymbol}</span>}
         </div>
-        <div className={`absolute inset-0 flex items-center justify-center font-black leading-none ${inkClass} ${suitClass}`}>
+        <div className={`playing-card__suit pointer-events-none absolute inset-0 flex items-center justify-center font-black leading-none ${inkClass} ${suitClass}`}>
           {suitSymbol}
         </div>
         <div
-          className={`playing-card__corner absolute bottom-[3px] right-[3px] flex rotate-180 flex-col font-black ${inkClass}`}
+          className={`playing-card__corner absolute bottom-[2px] right-[2.5px] flex rotate-180 flex-col items-center gap-[1px] font-black leading-none ${inkClass}`}
         >
           <span className={rankClass}>{card.rank}</span>
           {centerSuitOnly ? null : <span className={cornerSuitClass}>{suitSymbol}</span>}
@@ -154,15 +154,15 @@ export default function PlayingCard({ card, revealed, compact = false, className
       ].join(" ")}
       style={mergedStyle}
     >
-      <div className={`playing-card__corner absolute left-1.5 top-1.5 flex flex-col font-black leading-none ${inkClass}`}>
+      <div className={`playing-card__corner absolute left-[5px] top-[5px] flex flex-col items-center gap-[1px] font-black leading-none ${inkClass}`}>
         <span className={rankClass}>{card.rank}</span>
         {centerSuitOnly ? null : <span className={cornerSuitClass}>{suitSymbol}</span>}
       </div>
-      <div className={`absolute inset-0 flex items-center justify-center font-black leading-none ${inkClass} ${suitClass}`}>
+      <div className={`playing-card__suit pointer-events-none absolute inset-0 flex items-center justify-center font-black leading-none ${inkClass} ${suitClass}`}>
         {suitSymbol}
       </div>
       <div
-        className={`playing-card__corner absolute bottom-1.5 right-1.5 flex rotate-180 flex-col font-black leading-none ${inkClass}`}
+        className={`playing-card__corner absolute bottom-[5px] right-[5px] flex rotate-180 flex-col items-center gap-[1px] font-black leading-none ${inkClass}`}
       >
         <span className={rankClass}>{card.rank}</span>
         {centerSuitOnly ? null : <span className={cornerSuitClass}>{suitSymbol}</span>}

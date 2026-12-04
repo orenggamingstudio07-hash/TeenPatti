@@ -138,7 +138,7 @@ function RoundHistoryCard({ item, currency = "INR", lang = "en" }) {
       </p>
 
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Metric label="Round ID" value={shortenId(item.roundId, 14)} />
+        <Metric label="Round ID" value={item.roundId || "—"} />
         <Metric label="Settled" value={formatTimestamp(item.settledAt, lang, currency)} />
         <Metric label="Your Contribution" value={formatAmount(item.yourContribution, currency, lang)} tone="accent" />
         <Metric label="Payout Credited" value={formatAmount(item.payout, currency, lang)} tone={playerWon ? "win" : "default"} />
@@ -186,7 +186,7 @@ function WalletTransactionCard({ item, txnType, currency = "INR", lang = "en" })
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Metric label="Txn ID" value={shortenId(item.txnId, 14)} />
-        <Metric label="Round ID" value={shortenId(item.roundId, 14)} />
+        <Metric label="Round ID" value={item.roundId || "—"} />
         <Metric label="Created" value={formatTimestamp(item.createdAt, lang, currency)} />
         <Metric label="Updated" value={formatTimestamp(item.updatedAt, lang, currency)} />
         <Metric label="Amount" value={formatAmount(item.amount, currency, lang)} tone={isCredit ? "win" : "accent"} />

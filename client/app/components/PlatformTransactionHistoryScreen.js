@@ -373,7 +373,7 @@ export default function PlatformTransactionHistoryScreen({ initialTab = "rounds"
             <div className="mb-3 flex items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => router.push(withLaunchQuery("/public"))}
+                onClick={() => router.replace(withLaunchQuery("/"))}
                 className="grid h-9 w-9 place-items-center rounded-full border border-[#e8b53c]/35 bg-[rgba(90,16,24,0.55)] text-[#ffe6a0]"
                 aria-label="Back to lobby"
               >

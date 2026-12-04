@@ -3,7 +3,7 @@ import GameClient from "./components/GameClient";
 import PlatformTransactionHistoryScreen from "./components/PlatformTransactionHistoryScreen";
 import TournamentsScreen from "./components/TournamentsScreen";
 import { GAME_VARIANT } from "./config/variant";
-import { navigatePush, useAppLocation } from "./lib/navigation";
+import { navigateReplace, useAppLocation } from "./lib/navigation";
 import { withLaunchQuery } from "./lib/platformLaunch";
 
 export default function App() {
@@ -24,7 +24,7 @@ export default function App() {
         variantId={GAME_VARIANT.id}
         variantLabel={GAME_VARIANT.label}
         initialTournamentId={searchParams.get("tournamentId") || null}
-        onBack={() => navigatePush(withLaunchQuery("/"))}
+        onBack={() => navigateReplace(withLaunchQuery("/"))}
       />
     );
   } else {

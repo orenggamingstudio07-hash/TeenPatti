@@ -1104,7 +1104,7 @@ export default function GameClient({
     }
 
     if (actionId === "history") {
-      router.push(withLaunchQuery("/transactions/history"));
+      router.replace(withLaunchQuery("/transactions/history"));
       return;
     }
 
@@ -1251,6 +1251,33 @@ export default function GameClient({
     return undefined;
   }, [customRoomModalOpen, isPrivateRoomView, privateRoomState, round]);
 
+  const navigateBackToHomeCleanly = useCallback(() => {
+    const homeUrl = withLaunchQuery("/");
+    if (typeof window !== "undefined" && window.history.state?.__teenPattiLeaveGuard) {
+      let settled = false;
+      let timer = null;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (timer !== null) {
+          window.clearTimeout(timer);
+          timer = null;
+        }
+        window.removeEventListener("popstate", onPop, true);
+        router.replace(homeUrl);
+      };
+      const onPop = (event) => {
+        event.stopImmediatePropagation();
+        finish();
+      };
+      window.addEventListener("popstate", onPop, true);
+      window.history.back();
+      timer = window.setTimeout(finish, 400);
+      return;
+    }
+    router.replace(homeUrl);
+  }, [router]);
+
   const handleExitMatchmaking = useCallback(async () => {
     try {
       if (isPrivateRoomView) {
@@ -1267,8 +1294,9 @@ export default function GameClient({
     } else {
       clearStoredPublicSession(variant);
     }
-    router.replace(withLaunchQuery("/public"));
-  }, [currentPrivateRoomCode, isPrivateRoomView, leavePrivateRoomAction, leavePublicTable, router, variant]);
+    allowHistoryExitRef.current = true;
+    navigateBackToHomeCleanly();
+  }, [currentPrivateRoomCode, isPrivateRoomView, leavePrivateRoomAction, leavePublicTable, navigateBackToHomeCleanly, variant]);
 
   const handleExitTable = useCallback(async () => {
     if (leaveInFlightRef.current) return false;
@@ -1290,9 +1318,7 @@ export default function GameClient({
       }
       setLeaveConfirmOpen(false);
       setCustomRoomModalOpen(false);
-      // Lobby and table share /public. Update its query through Next's History
-      // API integration, including when the room was opened by a direct link.
-      window.history.replaceState(null, "", withLaunchQuery("/public"));
+      navigateBackToHomeCleanly();
       return true;
     } catch (error) {
       allowHistoryExitRef.current = false;
@@ -1303,7 +1329,7 @@ export default function GameClient({
       leaveInFlightRef.current = false;
       setLeaveConfirming(false);
     }
-  }, [currentPrivateRoomCode, isPrivateRoomView, leavePrivateRoomAction, leavePublicTable]);
+  }, [currentPrivateRoomCode, isPrivateRoomView, leavePrivateRoomAction, leavePublicTable, navigateBackToHomeCleanly]);
 
   const handleLeaveCustomRoomLobby = useCallback(async () => {
     setCustomRoomBusy(true);
@@ -1508,7 +1534,7 @@ export default function GameClient({
     } catch {}
     // Keep the same document so the lobby click unlocks audio for shuffle/deal.
     unlockAudioFromGesture();
-    router.push(withLaunchQuery(`/public?variant=${encodeURIComponent(variantId)}`));
+    router.replace(withLaunchQuery(`/public?variant=${encodeURIComponent(variantId)}`));
   }
 
   useEffect(() => {
@@ -1570,7 +1596,7 @@ export default function GameClient({
                     <div className="hidden md:flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => router.push(withLaunchQuery("/tournaments"))}
+                        onClick={() => router.replace(withLaunchQuery("/tournaments"))}
                         className="rounded-xl border border-[#efc24e]/60 bg-gradient-to-b from-[#ffe28a] to-[#c98e1f] px-3.5 py-1.5 text-xs lg:text-sm font-extrabold text-[#2a1300] shadow-[0_4px_12px_rgba(0,0,0,0.25)] transition-transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
                       >
                         🏆 Tournaments
@@ -1636,7 +1662,7 @@ export default function GameClient({
                 <div className="mb-3 flex justify-center md:hidden">
                   <button
                     type="button"
-                    onClick={() => router.push(withLaunchQuery("/tournaments"))}
+                    onClick={() => router.replace(withLaunchQuery("/tournaments"))}
                     className="rounded-xl border border-[#efc24e]/60 bg-gradient-to-b from-[#ffe28a] to-[#c98e1f] px-4 py-2 text-xs font-extrabold text-[#2a1300] shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
                   >
                     🏆 Tournaments &amp; Leaderboard

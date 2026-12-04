@@ -10,7 +10,7 @@ import { clearStoredPrivateSession, readStoredPrivateSession, usePrivateRoom } f
 import { clearStoredPublicSession, useTeenPattiGame } from "../hooks/useTeenPattiGame";
 import { fetchPlatformProfile, fetchPublicLobbyConfig } from "../lib/api";
 import { unlockAudioFromGesture } from "../lib/audioUnlock";
-import { navigatePush, navigateReplace } from "../lib/navigation";
+import { navigateReplace } from "../lib/navigation";
 import {
   exitGame,
   formatCurrencyAmount,
@@ -1063,7 +1063,7 @@ export default function GameClient({
     setLobbyMenuOpen(false);
 
     if (actionId === "tournaments") {
-      navigatePush(withLaunchQuery("/tournaments"));
+      navigateReplace(withLaunchQuery("/tournaments"));
       return;
     }
 
@@ -1075,7 +1075,7 @@ export default function GameClient({
     }
 
     if (actionId === "history") {
-      navigatePush(withLaunchQuery("/transactions/history"));
+      navigateReplace(withLaunchQuery("/transactions/history"));
       return;
     }
 
@@ -1222,6 +1222,33 @@ export default function GameClient({
     return undefined;
   }, [customRoomModalOpen, isPrivateRoomView, privateRoomState, round]);
 
+  const navigateBackToHomeCleanly = useCallback(() => {
+    const homeUrl = withLaunchQuery("/");
+    if (typeof window !== "undefined" && window.history.state?.__teenPattiLeaveGuard) {
+      let settled = false;
+      let timer = null;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (timer !== null) {
+          window.clearTimeout(timer);
+          timer = null;
+        }
+        window.removeEventListener("popstate", onPop, true);
+        navigateReplace(homeUrl);
+      };
+      const onPop = (event) => {
+        event.stopImmediatePropagation();
+        finish();
+      };
+      window.addEventListener("popstate", onPop, true);
+      window.history.back();
+      timer = window.setTimeout(finish, 400);
+      return;
+    }
+    navigateReplace(homeUrl);
+  }, []);
+
   const handleExitMatchmaking = useCallback(async () => {
     try {
       if (isPrivateRoomView) {
@@ -1239,8 +1266,8 @@ export default function GameClient({
       clearStoredPublicSession(variant);
     }
     allowHistoryExitRef.current = true;
-    navigateReplace(withLaunchQuery("/"));
-  }, [currentPrivateRoomCode, isPrivateRoomView, leavePrivateRoomAction, leavePublicTable, variant]);
+    navigateBackToHomeCleanly();
+  }, [currentPrivateRoomCode, isPrivateRoomView, leavePrivateRoomAction, leavePublicTable, navigateBackToHomeCleanly, variant]);
 
   const handleExitTable = useCallback(async () => {
     if (leaveInFlightRef.current) return false;
@@ -1262,7 +1289,7 @@ export default function GameClient({
       }
       setLeaveConfirmOpen(false);
       setCustomRoomModalOpen(false);
-      navigateReplace(withLaunchQuery("/"));
+      navigateBackToHomeCleanly();
       return true;
     } catch (error) {
       allowHistoryExitRef.current = false;
@@ -1273,7 +1300,7 @@ export default function GameClient({
       leaveInFlightRef.current = false;
       setLeaveConfirming(false);
     }
-  }, [currentPrivateRoomCode, isPrivateRoomView, leavePrivateRoomAction, leavePublicTable]);
+  }, [currentPrivateRoomCode, isPrivateRoomView, leavePrivateRoomAction, leavePublicTable, navigateBackToHomeCleanly]);
 
   const handleLeaveCustomRoomLobby = useCallback(async () => {
     setCustomRoomBusy(true);
@@ -1474,7 +1501,7 @@ export default function GameClient({
     } catch {}
     // Keep the same document so the lobby click unlocks audio for shuffle/deal.
     unlockAudioFromGesture();
-    navigatePush(withLaunchQuery(`/?play=1`));
+    navigateReplace(withLaunchQuery(`/?play=1`));
   }
 
   useEffect(() => {
@@ -1612,7 +1639,7 @@ export default function GameClient({
 
                     <button
                       type="button"
-                      onClick={() => navigatePush(withLaunchQuery("/tournaments"))}
+                      onClick={() => navigateReplace(withLaunchQuery("/tournaments"))}
                       className="variant-lobby__btn variant-lobby__btn--outline"
                     >
                       <svg className="variant-lobby__btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

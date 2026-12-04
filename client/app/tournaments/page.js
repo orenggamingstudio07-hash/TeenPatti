@@ -23,7 +23,7 @@ export default function TournamentsPage() {
       variantId={null}
       variantLabel="Teen Patti"
       initialTournamentId={initialTournamentId}
-      onBack={() => router.push(withLaunchQuery("/"))}
+      onBack={() => router.replace(withLaunchQuery("/"))}
     />
   );
 }

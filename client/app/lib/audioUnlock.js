@@ -1,5 +1,6 @@
 "use client";
 
+
 import { useEffect, useState } from "react";
 
 /**
@@ -11,6 +12,58 @@ import { useEffect, useState } from "react";
  */
 let unlocked = false;
 const subscribers = new Set();
+
+function computeWindowAudioActive() {
+  if (typeof document === "undefined") {
+    return true;
+  }
+  if (document.hidden || document.visibilityState !== "visible") {
+    return false;
+  }
+  if (typeof document.hasFocus === "function") {
+    return document.hasFocus();
+  }
+  return true;
+}
+
+let windowAudioActive = computeWindowAudioActive();
+const visibilitySubscribers = new Set();
+
+function notifyWindowAudioState(nextActive) {
+  if (windowAudioActive === nextActive) {
+    return;
+  }
+  windowAudioActive = nextActive;
+  visibilitySubscribers.forEach((notify) => {
+    try {
+      notify(nextActive);
+    } catch {}
+  });
+}
+
+function attachWindowFocusListeners() {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return;
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    notifyWindowAudioState(computeWindowAudioActive());
+  });
+  window.addEventListener("blur", () => {
+    notifyWindowAudioState(false);
+  });
+  window.addEventListener("pagehide", () => {
+    notifyWindowAudioState(false);
+  });
+  window.addEventListener("focus", () => {
+    notifyWindowAudioState(!document.hidden && document.visibilityState === "visible");
+  });
+  window.addEventListener("pageshow", () => {
+    notifyWindowAudioState(computeWindowAudioActive());
+  });
+}
+
+attachWindowFocusListeners();
 
 function primeAudioPipeline() {
   if (typeof window === "undefined") {
@@ -96,9 +149,32 @@ export function isAudioUnlocked() {
   return unlocked;
 }
 
+export function isWindowAudioActive() {
+  return windowAudioActive;
+}
+
 /** Mark audio as unlocked from an explicit user gesture (e.g. joining a table). */
 export function unlockAudioFromGesture() {
   handleGesture();
+}
+
+export function useWindowAudioActive() {
+  const [active, setActive] = useState(() => windowAudioActive);
+
+  useEffect(() => {
+    setActive(windowAudioActive);
+
+    function notify(nextActive) {
+      setActive(nextActive);
+    }
+
+    visibilitySubscribers.add(notify);
+    return () => {
+      visibilitySubscribers.delete(notify);
+    };
+  }, []);
+
+  return active;
 }
 
 export function useAudioUnlocked() {

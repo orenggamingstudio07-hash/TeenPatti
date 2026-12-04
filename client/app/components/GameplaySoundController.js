@@ -1,8 +1,9 @@
 "use client";
 
+
 import { useCallback, useEffect, useRef } from "react";
 
-import { useAudioUnlocked } from "../lib/audioUnlock";
+import { isWindowAudioActive, useAudioUnlocked, useWindowAudioActive } from "../lib/audioUnlock";
 
 const SOUND_LIBRARY = {
   shuffle: {
@@ -97,12 +98,27 @@ export default function GameplaySoundController({
   apiRef,
 }) {
   const isUnlocked = useAudioUnlocked();
+  const isWindowActive = useWindowAudioActive();
   const soundsRef = useRef({});
+  const activeClonesRef = useRef(new Set());
   const lastResultKeyRef = useRef("");
   const lastTurnSeatIdRef = useRef(null);
   const turnReadyRef = useRef(false);
   const lastActionKeyRef = useRef("");
   const actionSoundsReadyRef = useRef(false);
+
+  const stopAllSounds = useCallback(() => {
+    Object.values(soundsRef.current).forEach((audio) => {
+      safelyStop(audio);
+    });
+    activeClonesRef.current.forEach((cloneAudio) => {
+      safelyStop(cloneAudio);
+      try {
+        cloneAudio.src = "";
+      } catch {}
+    });
+    activeClonesRef.current.clear();
+  }, []);
 
   useEffect(() => {
     const sounds = Object.fromEntries(
@@ -116,12 +132,25 @@ export default function GameplaySoundController({
         safelyStop(audio);
         audio.src = "";
       });
+      activeClonesRef.current.forEach((cloneAudio) => {
+        safelyStop(cloneAudio);
+        try {
+          cloneAudio.src = "";
+        } catch {}
+      });
+      activeClonesRef.current.clear();
       soundsRef.current = {};
     };
   }, []);
 
+  useEffect(() => {
+    if (!isWindowActive) {
+      stopAllSounds();
+    }
+  }, [isWindowActive, stopAllSounds]);
+
   const playSound = useCallback((soundKey, { clone = false } = {}) => {
-    if (!isUnlocked) {
+    if (!isUnlocked || !isWindowActive || !isWindowAudioActive()) {
       return;
     }
 
@@ -135,13 +164,19 @@ export default function GameplaySoundController({
       const cloneAudio = new Audio(audio.src);
       cloneAudio.volume = audio.volume;
       cloneAudio.preload = "auto";
+      activeClonesRef.current.add(cloneAudio);
+      const cleanup = () => {
+        activeClonesRef.current.delete(cloneAudio);
+      };
+      cloneAudio.addEventListener("ended", cleanup, { once: true });
+      cloneAudio.addEventListener("error", cleanup, { once: true });
       safelyPlay(cloneAudio);
       return;
     }
 
     safelyStop(audio);
     safelyPlay(audio);
-  }, [isUnlocked]);
+  }, [isUnlocked, isWindowActive]);
 
   const stopTicking = useCallback(() => {
     const tickingAudio = soundsRef.current.ticking;
@@ -182,7 +217,7 @@ export default function GameplaySoundController({
   }, [apiRef, playSound]);
 
   useEffect(() => {
-    if (!isUnlocked) {
+    if (!isUnlocked || !isWindowActive) {
       stopTicking();
       return;
     }
@@ -200,10 +235,10 @@ export default function GameplaySoundController({
     }
 
     safelyStop(tickingAudio);
-  }, [isUnlocked, round?.id, round?.status, stopTicking, turnClock?.isCritical]);
+  }, [isUnlocked, isWindowActive, round?.id, round?.status, stopTicking, turnClock?.isCritical]);
 
   useEffect(() => {
-    if (!isUnlocked) {
+    if (!isUnlocked || !isWindowActive) {
       stopShuffle();
       return undefined;
     }
@@ -222,6 +257,10 @@ export default function GameplaySoundController({
 
     // Retry briefly — join/start can race the first unlock frame.
     const tryPlay = () => {
+      if (!isWindowAudioActive()) {
+        safelyStop(shuffleAudio);
+        return;
+      }
       if (shuffleAudio.paused) {
         try {
           shuffleAudio.currentTime = 0;
@@ -236,7 +275,7 @@ export default function GameplaySoundController({
     return () => {
       window.clearTimeout(retryTimer);
     };
-  }, [isUnlocked, round?.id, round?.status, stopShuffle]);
+  }, [isUnlocked, isWindowActive, round?.id, round?.status, stopShuffle]);
 
   useEffect(() => {
     const activeTurnSeatId =

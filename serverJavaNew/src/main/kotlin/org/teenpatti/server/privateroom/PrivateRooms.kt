@@ -14,6 +14,7 @@ import org.teenpatti.server.config.VariantConfig
 import org.teenpatti.server.game.*
 import org.teenpatti.server.infrastructure.persistence.PrivateRoomRepository
 import org.teenpatti.server.infrastructure.persistence.RoundHistoryRepository
+import org.teenpatti.server.platform.OperationsGameType
 import org.teenpatti.server.platform.PlatformPlayerRef
 import org.teenpatti.server.platform.PlatformSession
 import org.teenpatti.server.platform.PlatformWalletService
@@ -42,6 +43,7 @@ internal class PrivateRoom(
     var runtime: RoundTableService = createRuntime()
     private var runtimeRegistration: Closeable? = null
     private val disconnectTimers = ConcurrentHashMap<String, ScheduledTask>()
+    private val roundPlayerRefs = ConcurrentHashMap<String, PlatformPlayerRef>()
 
     init {
         registerRuntimeListener()
@@ -170,6 +172,7 @@ internal class PrivateRoom(
                         if (getPlayerById(playerId)?.connected == false) {
                             runtime.forcePack(playerId, "Disconnected player packed.", "disconnect_pack")
                             syncRuntimeToRoom()
+                            creditWinnerSafely("disconnect_pack")
                             if (state.round?.status == "complete") {
                                 enterBetweenRounds()
                             }
@@ -236,6 +239,7 @@ internal class PrivateRoom(
     @Synchronized
     fun removePlayer(playerId: String) {
         val player = getPlayerById(playerId) ?: return
+        roundPlayerRefs[player.id] = platformRef(player)
         clearDisconnectTimer(playerId)
         state.players.removeIf { it.id == playerId }
         state.acceptedNextRoundPlayerIds.removeIf { it == playerId }
@@ -243,7 +247,7 @@ internal class PrivateRoom(
         if (round != null && round.seats.any { it.id == playerId && !it.packed }) {
             runtime.forcePack(playerId, "${player.name} left the room.", "leave_pack")
             syncRuntimeToRoom()
-            creditWinnerIfNeeded()
+            creditWinnerSafely("leave_pack")
         }
         when {
             state.players.isEmpty() -> markClosed()
@@ -263,6 +267,7 @@ internal class PrivateRoom(
             throw AppException.badRequest("private_room_min_players", "At least 2 connected players are required.")
         }
         val roundId = idGenerator.newId()
+        state.players.forEach { roundPlayerRefs[it.id] = platformRef(it) }
         val debitedPlayers = debitBootsIfNeeded(participants, roundId)
         try {
             runtime.clearTimers()
@@ -288,6 +293,10 @@ internal class PrivateRoom(
         if (state.round?.dealerTipState?.pending == true) {
             runtime.performAction(state.round!!.dealerTipState!!.winnerId, "dealer_tip", mapOf("amount" to 0))
             syncRuntimeToRoom()
+            creditWinnerSafely("next_round_dealer_tip")
+        }
+        if (state.round?.status == "complete") {
+            creditWinnerSafely("pre_next_round")
         }
         promoteWaitingPlayers()
         if (buildParticipants().size < 2) {
@@ -368,7 +377,7 @@ internal class PrivateRoom(
             throw error
         }
         syncRuntimeToRoom()
-        creditWinnerIfNeeded()
+        creditWinnerSafely("action:$type")
         if (state.round?.status == "complete") {
             enterBetweenRounds()
         }
@@ -452,8 +461,27 @@ internal class PrivateRoom(
             operationKey,
             amount,
             TeenPattiWalletStatement.description(amount, "debited", type, roundId, state.roomCode),
+            if (type == "dealer_tip") OperationsGameType.TIP else OperationsGameType.BET,
         )
         return DebitedActionRef(roundId, operationKey, amount, player)
+    }
+
+    private fun creditWinnerSafely(trigger: String) {
+        try {
+            creditWinnerIfNeeded()
+        } catch (error: Exception) {
+            val round = runtime.state.round
+            GameEventLog.error(
+                "wallet_round_credit_deferred",
+                error,
+                "trigger" to trigger,
+                "tableType" to "private_room",
+                "roomCode" to state.roomCode,
+                "roundId" to round?.id,
+                "winnerId" to round?.result?.winnerId,
+                "amount" to round?.result?.payout,
+            )
+        }
     }
 
     private fun creditWinnerIfNeeded() {
@@ -462,11 +490,11 @@ internal class PrivateRoom(
         if (round.settledAt == null || result.payout <= 0) {
             return
         }
-        val winner = getPlayerById(result.winnerId) ?: return
+        val winnerRef = getPlayerById(result.winnerId)?.let(::platformRef) ?: roundPlayerRefs[result.winnerId] ?: return
         platformWalletService?.credit(
-            platformRef(winner),
+            winnerRef,
             round.id,
-            "tp:${round.id}:${winner.id}:payout",
+            "tp:${round.id}:${winnerRef.playerId}:payout",
             result.payout,
             TeenPattiWalletStatement.description(result.payout, "credited", "payout", round.id, state.roomCode),
         )
@@ -661,6 +689,9 @@ internal class PrivateRoom(
 
     private fun handleRuntimeEvent(eventType: String) {
         syncRuntimeToRoom()
+        if (eventType == "round_complete" || eventType == "dealer_tip_timeout" || eventType == "dealer_tip") {
+            creditWinnerSafely(eventType)
+        }
         if (state.round != null) {
             if (state.round!!.status == "complete") {
                 enterBetweenRounds()

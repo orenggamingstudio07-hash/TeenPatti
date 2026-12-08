@@ -664,6 +664,7 @@ export default function GameClient({
   const publicDecisionPendingExitRef = useRef(false);
   const platformProfileRequestIdRef = useRef(0);
   const bootDeductionProfileRoundKeyRef = useRef("");
+  const settledProfileRoundKeyRef = useRef("");
   const gameplaySoundApiRef = useRef({
     playDealCard() {},
   });
@@ -967,13 +968,13 @@ export default function GameClient({
 
   const refreshPlatformProfileAfterAction = useCallback(async (action) => {
     const result = await action();
-    if (platformLaunchToken && platformLaunchGameId) {
+    if (platformLaunchToken && (platformLaunchGameId || platformLaunchGid)) {
       try {
         await syncPlatformProfile();
       } catch {}
     }
     return result;
-  }, [platformLaunchGameId, platformLaunchToken, syncPlatformProfile]);
+  }, [platformLaunchGameId, platformLaunchGid, platformLaunchToken, syncPlatformProfile]);
 
   const handleGameplayAction = useCallback((actionType, payload) => {
     if (sessionExpiredMessage) {
@@ -988,7 +989,7 @@ export default function GameClient({
   }, [isPrivateRoomView, privateRunAction, publicRunAction, refreshPlatformProfileAfterAction, sessionExpiredMessage]);
 
   useEffect(() => {
-    if (!platformLaunchToken || !platformLaunchGameId || screen !== "table" || !round?.id) {
+    if (!platformLaunchToken || (!platformLaunchGameId && !platformLaunchGid) || screen !== "table" || !round?.id) {
       return undefined;
     }
 
@@ -1030,6 +1031,35 @@ export default function GameClient({
     round?.id,
     round?.status,
     screen,
+  ]);
+
+  useEffect(() => {
+    if (!platformLaunchToken || (!platformLaunchGameId && !platformLaunchGid) || screen !== "table" || !round?.id) {
+      return undefined;
+    }
+
+    if (round.status !== "complete" || !round.settledAt) {
+      return undefined;
+    }
+
+    const settledKey = `${isPrivateRoomView ? "private" : "public"}:${round.id}:${round.settledAt}`;
+    if (settledProfileRoundKeyRef.current === settledKey) {
+      return undefined;
+    }
+
+    settledProfileRoundKeyRef.current = settledKey;
+    void syncPlatformProfile().catch(() => {});
+    return undefined;
+  }, [
+    isPrivateRoomView,
+    platformLaunchGameId,
+    platformLaunchGid,
+    platformLaunchToken,
+    round?.id,
+    round?.settledAt,
+    round?.status,
+    screen,
+    syncPlatformProfile,
   ]);
 
   useEffect(() => {

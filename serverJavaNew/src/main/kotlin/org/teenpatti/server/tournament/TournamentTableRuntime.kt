@@ -11,6 +11,7 @@ import org.teenpatti.server.game.PlayerBankroll
 import org.teenpatti.server.game.RoundParticipant
 import org.teenpatti.server.game.RoundTableService
 import org.teenpatti.server.infrastructure.persistence.RoundHistoryRepository
+import org.teenpatti.server.platform.OperationsGameType
 import org.teenpatti.server.platform.PlatformPlayerRef
 import org.teenpatti.server.platform.PlatformWalletService
 import org.teenpatti.server.platform.TeenPattiWalletStatement
@@ -331,6 +332,7 @@ internal class TournamentTableRuntime(
                 roundId,
                 tableState.tableId,
             ),
+            if (type == "dealer_tip") OperationsGameType.TIP else OperationsGameType.BET,
         )
         return DebitedActionRef(roundId, operationKey, amount, player)
     }

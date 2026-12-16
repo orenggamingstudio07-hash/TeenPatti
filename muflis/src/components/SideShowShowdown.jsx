@@ -186,26 +186,24 @@ export default function SideShowShowdown({
   const rawDuration = Number(sideShowResult?.showdownDurationMs) || 10000;
   const durationMs = Math.max(3200, Math.min(15000, rawDuration));
 
-  const [phase, setPhase] = useState("versus");
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+
+  const [phase, setPhase] = useState(() => (prefersReducedMotion ? "winner" : "versus"));
 
   useEffect(() => {
     if (!resolvedAt) {
       return undefined;
     }
 
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-
     if (prefersReducedMotion) {
-      setPhase("winner");
       const doneTimer = window.setTimeout(() => {
         onComplete?.(resolvedAt);
       }, durationMs);
       return () => window.clearTimeout(doneTimer);
     }
 
-    setPhase("versus");
     const revealTimer = window.setTimeout(() => {
       setPhase("reveal");
     }, 580);
@@ -221,7 +219,7 @@ export default function SideShowShowdown({
       window.clearTimeout(winnerTimer);
       window.clearTimeout(doneTimer);
     };
-  }, [durationMs, onComplete, resolvedAt]);
+  }, [durationMs, onComplete, prefersReducedMotion, resolvedAt]);
 
   const { leftDuelist, rightDuelist, winnerName } = useMemo(() => {
     const seatById = new Map((seats || []).map((seat) => [seat.id, seat]));

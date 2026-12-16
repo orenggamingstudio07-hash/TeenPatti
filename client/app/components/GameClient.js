@@ -2070,15 +2070,6 @@ export default function GameClient({
                       message="You do not have enough balance for the next round. Returning to the home screen."
                       tone="error"
                     />
-                  ) : isPublicWaiting ? (
-                    <StatusBanner
-                      title="Waiting for next round"
-                      message={
-                        publicTableState?.admissionMessage ||
-                        publicTableState?.round?.message ||
-                        "You will join automatically when the next round starts."
-                      }
-                    />
                   ) : isPublicLobbyWaiting ? (
                     <StatusBanner
                       title="Waiting for players"

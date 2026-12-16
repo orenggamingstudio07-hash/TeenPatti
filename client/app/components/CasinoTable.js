@@ -1543,6 +1543,7 @@ export default function CasinoTable({
           </div>
         ) : visibleSideShowResult ? (
           <SideShowShowdown
+            key={visibleSideShowResult.resolvedAt}
             sideShowResult={visibleSideShowResult}
             seats={tableSeats}
             viewerId={viewerSeat?.id || null}

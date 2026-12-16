@@ -1658,4 +1658,54 @@ internal class GameSmokeTest {
         val turnStartedMs = Instant.parse(round.turnStartedAt!!).toEpochMilli()
         assertEquals(acceptedAtMs + showdownDurationMs, turnStartedMs)
     }
+
+    @Test
+    fun packingLastHumanTriggersImmediateShowdownAmongRemainingBots() {
+        val service = roundService()
+        service.startRound(
+            listOf(
+                participant("player-1", "Alpha"),
+                botParticipant("bot-1", "BotOne", "raj"),
+                botParticipant("bot-2", "BotTwo", "maya"),
+                botParticipant("bot-3", "BotThree", "ace"),
+            ),
+        )
+        service.state.round!!.status = "active"
+        val round = service.state.round!!
+        setSeatCards(seat(service, "bot-1"), card("2", "spades"), card("7", "hearts"), card("9", "clubs"))
+        setSeatCards(seat(service, "bot-2"), card("K", "spades"), card("K", "hearts"), card("K", "clubs"))
+        setSeatCards(seat(service, "bot-3"), card("A", "diamonds"), card("Q", "spades"), card("4", "hearts"))
+        setActivePlayer(service, "player-1")
+
+        val potBeforePack = round.potAmount
+        service.performAction("player-1", "pack", emptyMap())
+
+        assertEquals("complete", round.status)
+        assertNotNull(round.result)
+        assertEquals("bot-2", round.result!!.winnerId)
+        assertEquals("Trail", round.result!!.winningHand)
+        assertFalse(round.result!!.potLimitReached)
+        assertEquals(potBeforePack, round.potAmount)
+    }
+
+    @Test
+    fun packingOneHumanDoesNotAutoShowdownWhileAnotherHumanRemainsActive() {
+        val service = roundService()
+        service.startRound(
+            listOf(
+                participant("player-1", "Alpha"),
+                participant("player-2", "Bravo"),
+                botParticipant("bot-1", "BotOne", "raj"),
+                botParticipant("bot-2", "BotTwo", "maya"),
+            ),
+        )
+        service.state.round!!.status = "active"
+        val round = service.state.round!!
+        setActivePlayer(service, "player-1")
+
+        service.performAction("player-1", "pack", emptyMap())
+
+        assertEquals("active", round.status)
+        assertNull(round.result)
+    }
 }

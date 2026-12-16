@@ -1550,19 +1550,6 @@ export default function CasinoTable({
             onComplete={handleDismissSideShow}
           />
         ) : null}
-
-        {waitingForSeat ? (
-          <div className="fixed inset-x-0 bottom-0 z-[32] flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:pb-5">
-            <div className="w-full max-w-[22rem] rounded-[16px] border border-[#3be7de]/24 bg-[linear-gradient(180deg,rgba(7,49,54,0.94),rgba(4,21,24,0.98))] px-4 py-3 text-center shadow-[0_14px_24px_rgba(0,0,0,0.3)] backdrop-blur-sm">
-              <strong className="block text-[11px] font-black uppercase tracking-[0.14em] text-[#abfff5]">
-                Spectating current round
-              </strong>
-              <span className="mt-1 block text-[12px] text-white/74">
-                {waitingMessage}
-              </span>
-            </div>
-          </div>
-        ) : null}
         </div>
       </div>
     </section>

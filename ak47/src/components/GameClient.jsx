@@ -155,17 +155,23 @@ function StatusBanner({ title, message, tone = "default", timerLabel = null }) {
   );
 }
 
+const SHOW_LOBBY_EXTRA_MODES = false;
+
 const LOBBY_MENU_OPTIONS = [
-  {
-    id: "tournaments",
-    label: "Tournaments",
-    hint: "3-round knockout & leaderboard",
-  },
-  {
-    id: "custom_room",
-    label: "Private Room",
-    hint: "Create or join with code",
-  },
+  ...(SHOW_LOBBY_EXTRA_MODES
+    ? [
+        {
+          id: "tournaments",
+          label: "Tournaments",
+          hint: "3-round knockout & leaderboard",
+        },
+        {
+          id: "custom_room",
+          label: "Private Room",
+          hint: "Create or join with code",
+        },
+      ]
+    : []),
   {
     id: "history",
     label: "Transaction History",
@@ -745,9 +751,8 @@ export default function GameClient({
   const activeTableState = isPrivateRoomView ? privateRoomState : publicTableState;
   const isHost = Boolean(isPrivateRoomView && privateRoomState?.isHost);
 
-  const isPublicWaiting = publicTableState?.playerStatus === "waiting_for_next_round";
   const isPrivateWaiting = Boolean(isPrivateRoomView && privateRoomState?.viewerPlayerStatus === "waiting_for_next_round");
-  const waitingForSeat = isPrivateRoomView ? isPrivateWaiting : isPublicWaiting;
+  const waitingForSeat = isPrivateRoomView ? isPrivateWaiting : false;
 
   const round = activeTableState?.round || null;
   const isPublicLobbyWaiting = !isPrivateRoomView && publicTableState?.playerStatus === "active_at_table" && !round;
@@ -1680,27 +1685,31 @@ export default function GameClient({
                       <span>Play</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={handleOpenCreateCustomRoom}
-                      className="flex h-[54px] w-full cursor-pointer items-center justify-center gap-[11px] rounded-full border-[1.5px] border-[#e9c670] bg-[linear-gradient(180deg,rgba(46,8,12,0.84)_0%,rgba(22,3,6,0.92)_100%)] text-[17px] font-bold tracking-[0.01em] text-[#f9d988] shadow-[inset_0_1px_0_rgba(255,226,152,0.16),0_8px_22px_rgba(0,0,0,0.36)] transition duration-[160ms] hover:-translate-y-[1px] hover:brightness-105 active:scale-[0.98] compact-phone:h-[50px] compact-phone:text-[15.5px]"
-                    >
-                      <svg className="h-[22px] w-[22px] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M12 11a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Zm-6.2 1.2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm12.4 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM12 12.8c-3.1 0-5.6 1.7-5.6 3.9V18c0 .6.4 1 1 1h9.2c.6 0 1-.4 1-1v-1.3c0-2.2-2.5-3.9-5.6-3.9Zm-6.4 1.1c-2.1.2-3.6 1.4-3.6 3v1.1c0 .5.4 1 1 1h2.4c-.2-.4-.3-.9-.3-1.4v-1c0-.6.2-1.2.5-1.7Zm12.8 0c.3.5.5 1.1.5 1.7v1c0 .5-.1 1-.3 1.4H21c.6 0 1-.5 1-1v-1.1c0-1.6-1.5-2.8-3.6-3Z" />
-                      </svg>
-                      <span>Private Room</span>
-                    </button>
+                    {SHOW_LOBBY_EXTRA_MODES ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleOpenCreateCustomRoom}
+                          className="flex h-[54px] w-full cursor-pointer items-center justify-center gap-[11px] rounded-full border-[1.5px] border-[#e9c670] bg-[linear-gradient(180deg,rgba(46,8,12,0.84)_0%,rgba(22,3,6,0.92)_100%)] text-[17px] font-bold tracking-[0.01em] text-[#f9d988] shadow-[inset_0_1px_0_rgba(255,226,152,0.16),0_8px_22px_rgba(0,0,0,0.36)] transition duration-[160ms] hover:-translate-y-[1px] hover:brightness-105 active:scale-[0.98] compact-phone:h-[50px] compact-phone:text-[15.5px]"
+                        >
+                          <svg className="h-[22px] w-[22px] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M12 11a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Zm-6.2 1.2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm12.4 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM12 12.8c-3.1 0-5.6 1.7-5.6 3.9V18c0 .6.4 1 1 1h9.2c.6 0 1-.4 1-1v-1.3c0-2.2-2.5-3.9-5.6-3.9Zm-6.4 1.1c-2.1.2-3.6 1.4-3.6 3v1.1c0 .5.4 1 1 1h2.4c-.2-.4-.3-.9-.3-1.4v-1c0-.6.2-1.2.5-1.7Zm12.8 0c.3.5.5 1.1.5 1.7v1c0 .5-.1 1-.3 1.4H21c.6 0 1-.5 1-1v-1.1c0-1.6-1.5-2.8-3.6-3Z" />
+                          </svg>
+                          <span>Private Room</span>
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={() => navigateReplace(withLaunchQuery("/tournaments"))}
-                      className="flex h-[54px] w-full cursor-pointer items-center justify-center gap-[11px] rounded-full border-[1.5px] border-[#e9c670] bg-[linear-gradient(180deg,rgba(46,8,12,0.84)_0%,rgba(22,3,6,0.92)_100%)] text-[17px] font-bold tracking-[0.01em] text-[#f9d988] shadow-[inset_0_1px_0_rgba(255,226,152,0.16),0_8px_22px_rgba(0,0,0,0.36)] transition duration-[160ms] hover:-translate-y-[1px] hover:brightness-105 active:scale-[0.98] compact-phone:h-[50px] compact-phone:text-[15.5px]"
-                    >
-                      <svg className="h-[22px] w-[22px] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M6 3h12v2h3v3.5c0 2.5-1.8 4.6-4.2 5-.7 1.4-2 2.4-3.6 2.8V19h3.3v2H7.5v-2h3.3v-2.7c-1.6-.4-2.9-1.4-3.6-2.8C4.8 13.1 3 11 3 8.5V5h3V3Zm-1 4v1.5c0 1.4.9 2.5 2.1 2.9-.1-.6-.1-1.2-.1-1.9V7H5Zm14 0h-2v2.5c0 .7 0 1.3-.1 1.9 1.2-.4 2.1-1.5 2.1-2.9V7Z" />
-                      </svg>
-                      <span>Tournaments</span>
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => navigateReplace(withLaunchQuery("/tournaments"))}
+                          className="flex h-[54px] w-full cursor-pointer items-center justify-center gap-[11px] rounded-full border-[1.5px] border-[#e9c670] bg-[linear-gradient(180deg,rgba(46,8,12,0.84)_0%,rgba(22,3,6,0.92)_100%)] text-[17px] font-bold tracking-[0.01em] text-[#f9d988] shadow-[inset_0_1px_0_rgba(255,226,152,0.16),0_8px_22px_rgba(0,0,0,0.36)] transition duration-[160ms] hover:-translate-y-[1px] hover:brightness-105 active:scale-[0.98] compact-phone:h-[50px] compact-phone:text-[15.5px]"
+                        >
+                          <svg className="h-[22px] w-[22px] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M6 3h12v2h3v3.5c0 2.5-1.8 4.6-4.2 5-.7 1.4-2 2.4-3.6 2.8V19h3.3v2H7.5v-2h3.3v-2.7c-1.6-.4-2.9-1.4-3.6-2.8C4.8 13.1 3 11 3 8.5V5h3V3Zm-1 4v1.5c0 1.4.9 2.5 2.1 2.9-.1-.6-.1-1.2-.1-1.9V7H5Zm14 0h-2v2.5c0 .7 0 1.3-.1 1.9 1.2-.4 2.1-1.5 2.1-2.9V7Z" />
+                          </svg>
+                          <span>Tournaments</span>
+                        </button>
+                      </>
+                    ) : null}
                   </div>
                 </div>
               </div>

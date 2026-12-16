@@ -109,34 +109,36 @@ internal class PublicTableSmokeTest {
     }
 
     @Test
-    fun waitingPlayerSnapshotRefreshKeepsThemEligibleForNextRound() {
+    fun secondPlayerGetsOwnActiveTableAndSnapshotRefreshKeepsSessionAlive() {
         val tableRepository = InMemoryTableRepository()
         val sessionRepository = InMemoryPublicSessionRepository()
         val clock = MutableClock()
         val manager = publicManager(tableRepository = tableRepository, sessionRepository = sessionRepository, clock = clock)
 
         val firstJoined = joinPublic(manager, "Alpha")
-        val waitingJoined = joinPublic(manager, "Bravo")
-        val waitingPlayerId = waitingJoined["playerId"] as String
-        val waitingPlayerToken = waitingJoined["playerToken"] as String
-        val tableId = firstJoined["tableId"] as String
+        val secondJoined = joinPublic(manager, "Bravo")
+        val secondPlayerId = secondJoined["playerId"] as String
+        val secondPlayerToken = secondJoined["playerToken"] as String
+        val firstTableId = firstJoined["tableId"] as String
+        val secondTableId = secondJoined["tableId"] as String
 
-        assertEquals("waiting_for_next_round", waitingJoined["playerStatus"])
+        assertEquals("active_at_table", secondJoined["playerStatus"])
+        assertNotEquals(firstTableId, secondTableId)
 
         clock.advanceMillis(10_000L)
-        manager.getSessionSnapshot(waitingPlayerId, waitingPlayerToken)
+        manager.getSessionSnapshot(secondPlayerId, secondPlayerToken)
         clock.advanceMillis(10_000L)
 
-        val table = managedTable(manager, tableId)
-        table.service.state.round!!.status = "complete"
-        table.service.state.round!!.settledAt = clock.nowIso()
-        markPublicSessionReady(manager, firstJoined["playerId"] as String)
+        val secondTable = managedTable(manager, secondTableId)
+        secondTable.service.state.round!!.status = "complete"
+        secondTable.service.state.round!!.settledAt = clock.nowIso()
+        markPublicSessionReady(manager, secondPlayerId)
 
-        invokeMaybeStartNextRound(manager, table)
+        invokeMaybeStartNextRound(manager, secondTable)
 
-        val refreshedWaitingPlayer = sessionRepository.loadSession(waitingPlayerId)!!
-        assertEquals("active_at_table", refreshedWaitingPlayer.status)
-        assertTrue(table.service.state.round!!.seats.any { it.id == waitingPlayerId }, "waiting player should be promoted into the next round")
+        val refreshedPlayer = sessionRepository.loadSession(secondPlayerId)!!
+        assertEquals("active_at_table", refreshedPlayer.status)
+        assertTrue(secondTable.service.state.round!!.seats.any { it.id == secondPlayerId })
     }
 
     @Test
@@ -196,7 +198,7 @@ internal class PublicTableSmokeTest {
     }
 
     @Test
-    fun publicTableKeepsBotsFillingSeatsWhenSecondRealPlayerJoins() {
+    fun secondRealPlayerGetsNewTableInsteadOfWaitingWhileFirstTableIsActive() {
         val config = testGameConfig("classic").apply { publicTableMaxBots = 4 }
         val tableRepository = InMemoryTableRepository()
         val sessionRepository = InMemoryPublicSessionRepository()
@@ -205,21 +207,19 @@ internal class PublicTableSmokeTest {
 
         val firstJoined = joinPublic(manager, "Alpha")
         val secondJoined = joinPublic(manager, "Bravo")
-        val table = managedTable(manager, firstJoined["tableId"] as String)
+        val firstTable = managedTable(manager, firstJoined["tableId"] as String)
+        val secondTable = managedTable(manager, secondJoined["tableId"] as String)
 
-        assertEquals("waiting_for_next_round", secondJoined["playerStatus"])
-        assertEquals(1, tableRepository.state.size)
-        assertEquals(4L, table.service.state.round!!.seats.count { it.isBot }.toLong())
-
-        table.service.state.round!!.status = "complete"
-        table.service.state.round!!.settledAt = clock.nowIso()
-        markPublicSessionReady(manager, firstJoined["playerId"] as String)
-        invokeMaybeStartNextRound(manager, table)
-
-        // 2 reals → remaining seats stay filled with bots (5 - 2 = 3).
-        assertEquals(5, table.service.state.round!!.seats.size)
-        assertEquals(2L, table.service.state.round!!.seats.count { !it.isBot }.toLong())
-        assertEquals(3L, table.service.state.round!!.seats.count { it.isBot }.toLong())
+        assertEquals("active_at_table", firstJoined["playerStatus"])
+        assertEquals("active_at_table", secondJoined["playerStatus"])
+        assertNotEquals(firstTable.tableId, secondTable.tableId)
+        assertEquals(2, tableRepository.state.size)
+        assertEquals(5, firstTable.service.state.round!!.seats.size)
+        assertEquals(1L, firstTable.service.state.round!!.seats.count { !it.isBot }.toLong())
+        assertEquals(4L, firstTable.service.state.round!!.seats.count { it.isBot }.toLong())
+        assertEquals(5, secondTable.service.state.round!!.seats.size)
+        assertEquals(1L, secondTable.service.state.round!!.seats.count { !it.isBot }.toLong())
+        assertEquals(4L, secondTable.service.state.round!!.seats.count { it.isBot }.toLong())
     }
 
     @Test
@@ -232,8 +232,6 @@ internal class PublicTableSmokeTest {
 
         val firstJoined = joinPublic(manager, "Alpha")
         val alphaId = firstJoined["playerId"] as String
-        val secondJoined = joinPublic(manager, "Bravo")
-        val bravoId = secondJoined["playerId"] as String
         val table = managedTable(manager, firstJoined["tableId"] as String)
 
         table.service.state.round!!.status = "complete"
@@ -243,8 +241,6 @@ internal class PublicTableSmokeTest {
         val alpha = sessionRepository.loadSession(alphaId)!!
         assertEquals("left", alpha.status)
         assertFalse(alpha.connected)
-        assertFalse(table.service.state.round!!.seats.any { it.id == alphaId })
-        assertTrue(table.service.state.round!!.seats.any { it.id == bravoId })
     }
 
     @Test
@@ -281,7 +277,7 @@ internal class PublicTableSmokeTest {
     }
 
     @Test
-    fun publicTablePromotesWaitingHumansAndKeepsBotsFillingOpenSeats() {
+    fun multipleRealPlayersJoiningActiveTablesEachReceiveImmediateTableWithoutSpectating() {
         val config = testGameConfig("classic").apply { publicTableMaxBots = 3 }
         val tableRepository = InMemoryTableRepository()
         val sessionRepository = InMemoryPublicSessionRepository()
@@ -291,20 +287,12 @@ internal class PublicTableSmokeTest {
         val firstJoined = joinPublic(manager, "Alpha")
         val secondJoined = joinPublic(manager, "Bravo")
         val thirdJoined = joinPublic(manager, "Charlie")
-        val table = managedTable(manager, firstJoined["tableId"] as String)
 
-        assertEquals("waiting_for_next_round", secondJoined["playerStatus"])
-        assertEquals("waiting_for_next_round", thirdJoined["playerStatus"])
-
-        table.service.state.round!!.status = "complete"
-        table.service.state.round!!.settledAt = clock.nowIso()
-        markPublicSessionReady(manager, firstJoined["playerId"] as String)
-        invokeMaybeStartNextRound(manager, table)
-
-        // 3 humans + bots filling remaining seats (maxBots=3 → 2 bots for a 5-seat table).
-        assertEquals(5, table.service.state.round!!.seats.size)
-        assertEquals(3L, table.service.state.round!!.seats.count { !it.isBot }.toLong())
-        assertEquals(2L, table.service.state.round!!.seats.count { it.isBot }.toLong())
+        assertEquals("active_at_table", firstJoined["playerStatus"])
+        assertEquals("active_at_table", secondJoined["playerStatus"])
+        assertEquals("active_at_table", thirdJoined["playerStatus"])
+        assertEquals(3, setOf(firstJoined["tableId"], secondJoined["tableId"], thirdJoined["tableId"]).size)
+        assertEquals(3, tableRepository.state.size)
     }
 
     @Test
@@ -385,7 +373,7 @@ internal class PublicTableSmokeTest {
     }
 
     @Test
-    fun publicTableKeepsStoredBotSlotsWhenHumansFillTheTable() {
+    fun publicTableKeepsStoredBotSlotsAcrossRoundsWhileLateJoinersGetNewTables() {
         val config = testGameConfig("classic").apply { publicTableMaxBots = 1 }
         val tableRepository = InMemoryTableRepository()
         val sessionRepository = InMemoryPublicSessionRepository()
@@ -393,12 +381,13 @@ internal class PublicTableSmokeTest {
         val manager = publicManager(config, tableRepository, sessionRepository, InMemoryRoundHistoryRepository(), clock)
 
         val firstJoined = joinPublic(manager, "Alpha")
-        val waitingJoins = listOf("Bravo", "Charlie", "Delta", "Echo").map { joinPublic(manager, it) }
+        val lateJoins = listOf("Bravo", "Charlie", "Delta", "Echo").map { joinPublic(manager, it) }
         val table = managedTable(manager, firstJoined["tableId"] as String)
         val firstBotId = table.service.state.round!!.seats.first { it.isBot }.id
 
-        waitingJoins.forEach { joined ->
-            assertEquals("waiting_for_next_round", joined["playerStatus"])
+        lateJoins.forEach { joined ->
+            assertEquals("active_at_table", joined["playerStatus"])
+            assertNotEquals(table.tableId, joined["tableId"])
         }
 
         table.service.state.round!!.status = "complete"
@@ -406,10 +395,6 @@ internal class PublicTableSmokeTest {
         markPublicSessionReady(manager, firstJoined["playerId"] as String)
         invokeMaybeStartNextRound(manager, table)
 
-        // 5 humans fill the table; bot seats leave but stored bot slots stay for reuse.
-        assertEquals(5, table.service.state.round!!.seats.size)
-        assertEquals(5L, table.service.state.round!!.seats.count { !it.isBot }.toLong())
-        assertEquals(0L, table.service.state.round!!.seats.count { it.isBot }.toLong())
         assertEquals(1, table.service.state.publicSeating!!.botSlots.size)
         assertEquals(firstBotId, table.service.state.publicSeating!!.botSlots.first().id)
     }
@@ -554,19 +539,15 @@ internal class PublicTableSmokeTest {
         val clock = MutableClock()
         val manager = publicManager(config, tableRepository, sessionRepository, InMemoryRoundHistoryRepository(), clock)
 
-        val firstJoined = joinPublic(manager, "Alpha")
+        val firstJoined = manager.joinPublicTable("Alpha", clientSeed("Alpha"))
         val alphaId = firstJoined["playerId"] as String
         val alphaToken = firstJoined["playerToken"] as String
         val tableId = firstJoined["tableId"] as String
-        val secondJoined = joinPublic(manager, "Bravo")
+        val secondJoined = manager.joinPublicTable("Bravo", clientSeed("Bravo"))
         val bravoId = secondJoined["playerId"] as String
         val bravoToken = secondJoined["playerToken"] as String
 
         val table = managedTable(manager, tableId)
-        table.service.state.round!!.status = "complete"
-        table.service.state.round!!.settledAt = clock.nowIso()
-        table.service.state.round!!.nextRoundDecisionExpiresAt = clock.isoFromMillis(clock.now().toEpochMilli() + 15_000L)
-        markPublicSessionReady(manager, alphaId)
         invokeMaybeStartNextRound(manager, table)
 
         table.service.state.round!!.status = "active"

@@ -42,7 +42,7 @@ internal class PublicMatchmakingTest {
     }
 
     @Test
-    fun matchmakingPlayerJoinsExistingOpenTableImmediately() {
+    fun matchmakingPlayerGetsNewTableInsteadOfSpectatingActiveTable() {
         val fixture = fixture()
         joinPlayers(fixture.manager, 1)
         fixture.scheduler.runLast()
@@ -51,10 +51,17 @@ internal class PublicMatchmakingTest {
         val existingTableId = fixture.tableRepository.state.keys.single()
 
         val lateJoiner = fixture.manager.joinPublicTable("Late Joiner", clientSeed("Late Joiner"))
-        assertEquals(existingTableId, lateJoiner["tableId"])
-        assertEquals("waiting_for_next_round", lateJoiner["playerStatus"])
-        assertTrue(!fixture.coordinator.queued.contains(lateJoiner["playerId"]))
-        assertEquals(1, fixture.tableRepository.state.size)
+        assertEquals("matchmaking", lateJoiner["playerStatus"])
+        assertNull(lateJoiner["tableId"])
+        assertTrue(fixture.coordinator.queued.contains(lateJoiner["playerId"]))
+
+        fixture.scheduler.runLast()
+
+        assertEquals(2, fixture.tableRepository.state.size)
+        val lateSession = fixture.sessionRepository.sessions.getValue(lateJoiner["playerId"] as String)
+        assertEquals("active_at_table", lateSession.status)
+        assertNotNull(lateSession.tableId)
+        assertTrue(lateSession.tableId != existingTableId)
     }
 
     @Test

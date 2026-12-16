@@ -960,9 +960,8 @@ export default function GameClient({
   const activeTableState = isPrivateRoomView ? privateRoomState : publicTableState;
   const isHost = Boolean(isPrivateRoomView && privateRoomState?.isHost);
 
-  const isPublicWaiting = publicTableState?.playerStatus === "waiting_for_next_round";
   const isPrivateWaiting = Boolean(isPrivateRoomView && privateRoomState?.viewerPlayerStatus === "waiting_for_next_round");
-  const waitingForSeat = isPrivateRoomView ? isPrivateWaiting : isPublicWaiting;
+  const waitingForSeat = isPrivateRoomView ? isPrivateWaiting : false;
 
   const round = activeTableState?.round || null;
   const isPublicLobbyWaiting = !isPrivateRoomView && publicTableState?.playerStatus === "active_at_table" && !round;

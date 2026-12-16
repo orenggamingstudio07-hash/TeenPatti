@@ -96,31 +96,18 @@ internal class PublicTableManager(
             session.platformTokenIssuedAt = platformContext.session.issuedAt
             session.lastKnownIp = platformContext.ip
         }
-        session.status =
-            if (table.service.state.round == null || table.service.state.round?.status == "complete") {
-                "active_at_table"
-            } else {
-                "waiting_for_next_round"
-            }
+        session.status = "active_at_table"
         session.connected = true
         session.joinedAt = now
         session.lastSeenAt = now
         session.createdAt = now
         session.updatedAt = now
         val seating = seating(table)
-        if (session.status == "active_at_table") {
-            seating.seatedPlayerIds.add(session.id)
-        } else {
-            seating.waitingPlayerIds.add(session.id)
-        }
+        seating.seatedPlayerIds.add(session.id)
         val savedSession = saveSession(session)
         table.service.state.expiresAt = null
         table.service.persistSnapshot()
-        if (savedSession.status == "active_at_table") {
-            scheduleInitialJoinWait(table)
-        } else {
-            notifyTableUpdated(table, "player_waiting")
-        }
+        scheduleInitialJoinWait(table)
         return serializeForPlayer(savedSession.id, rawToken)
     }
 
@@ -622,35 +609,24 @@ internal class PublicTableManager(
 
     private fun findTableForMatchmakingJoin(session: PublicPlayerSessionState?): ManagedPublicTable? {
         val identity = session?.let(::matchmakingIdentity)
-        var fallbackTable: ManagedPublicTable? = null
 
         for (table in tables.values) {
             if (!table.leaseOwned) {
                 continue
             }
+            if (table.service.state.round != null) {
+                continue
+            }
             if (identity != null && tableHasMatchmakingIdentity(table, identity)) {
                 continue
             }
-            var waitingEligible = 0
-            for (playerId in seating(table).waitingPlayerIds) {
-                if (isEligibleForFutureRound(playerId)) {
-                    waitingEligible++
-                }
-            }
-            if (activePlayerCount(table) + waitingEligible >= config.playerCount) {
+            if (activePlayerCount(table) >= config.playerCount) {
                 continue
             }
-
-            if (table.service.state.round == null || table.service.state.round?.status == "complete") {
-                return table
-            }
-
-            if (fallbackTable == null) {
-                fallbackTable = table
-            }
+            return table
         }
 
-        return fallbackTable
+        return null
     }
 
     private fun tableHasMatchmakingIdentity(table: ManagedPublicTable, identity: String): Boolean {
@@ -665,8 +641,9 @@ internal class PublicTableManager(
     }
 
     /**
-     * Immediately place a matchmaking player onto an existing table with open capacity.
-     * Mid-round / between-round joins wait for the next round; empty lobbies seat immediately.
+     * Immediately place a matchmaking player onto an unstarted table lobby with open capacity.
+     * Tables with an active or completed round are never joined in spectating/waiting mode;
+     * instead, matchmaking assigns a brand-new table for the player.
      */
     private fun placeMatchmakingSessionOnExistingTable(session: PublicPlayerSessionState): Boolean {
         if (session.status != "matchmaking" || session.tableId != null) {
@@ -675,33 +652,18 @@ internal class PublicTableManager(
         val table = findTableForMatchmakingJoin(session) ?: return false
         matchmakingCoordinator?.remove(config.variant.id, session.id)
 
-        val round = table.service.state.round
         val seating = seating(table)
         session.tableId = table.tableId
         session.leftAt = null
         session.expiresAt = null
         session.nextRoundReady = false
-
-        if (round == null) {
-            session.status = "active_at_table"
-            if (!seating.seatedPlayerIds.contains(session.id)) {
-                seating.seatedPlayerIds.add(session.id)
-            }
-            seating.waitingPlayerIds.remove(session.id)
-            saveSession(session)
-            scheduleInitialJoinWait(table)
-        } else {
-            // Active or between-round tables: join as waiter so next round includes them.
-            session.status = "waiting_for_next_round"
-            seating.seatedPlayerIds.remove(session.id)
-            if (!seating.waitingPlayerIds.contains(session.id)) {
-                seating.waitingPlayerIds.add(session.id)
-            }
-            saveSession(session)
-            table.service.state.expiresAt = null
-            table.service.persistSnapshot()
-            notifyTableUpdated(table, "player_waiting")
+        session.status = "active_at_table"
+        if (!seating.seatedPlayerIds.contains(session.id)) {
+            seating.seatedPlayerIds.add(session.id)
         }
+        seating.waitingPlayerIds.remove(session.id)
+        saveSession(session)
+        scheduleInitialJoinWait(table)
         return true
     }
 

@@ -14,97 +14,81 @@
   --color-muted: #5b6d64;
   --color-panel: #f4f7f5;
   --color-line: #d8e3dc;
-}
 
-:root {
-  --bg-base: #eef2ef;
-  --bg-panel: #ffffff;
-  --bg-sidebar: #0f2a20;
-  --bg-sidebar-hover: rgba(255, 255, 255, 0.06);
-  --bg-sidebar-active: rgba(61, 168, 118, 0.18);
-  --text-sidebar: #c5d9ce;
-  --text-sidebar-active: #ffffff;
-  --accent: #1f6f4a;
-  --accent-soft: #e8f5ee;
-  --shadow-card: 0 1px 2px rgba(15, 42, 32, 0.04), 0 8px 24px rgba(15, 42, 32, 0.05);
-  --shadow-card-hover: 0 2px 4px rgba(15, 42, 32, 0.06), 0 12px 28px rgba(15, 42, 32, 0.08);
-}
+  --animate-fade-up: fade-up 0.35s ease-out both;
+  --animate-fade-in: fade-in 0.25s ease-out both;
+  --animate-modal-in: modal-in 0.28s ease-out both;
 
-body {
-  margin: 0;
-  min-width: 320px;
-  font-family: var(--font-sans);
-  background:
-    radial-gradient(ellipse 80% 50% at 100% -10%, rgba(45, 138, 94, 0.08), transparent 50%),
-    radial-gradient(ellipse 60% 40% at 0% 100%, rgba(15, 42, 32, 0.05), transparent 45%),
-    linear-gradient(180deg, #f0f4f1 0%, #e8ede9 100%);
-  background-attachment: fixed;
-  color: var(--color-ink);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-button {
-  cursor: pointer;
-  font-family: inherit;
-}
-
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes modal-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
   }
 }
 
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes modal-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.animate-fade-up {
-  animation: fade-up 0.35s ease-out both;
-}
-
-.animate-fade-in {
-  animation: fade-in 0.25s ease-out both;
-}
-
-.animate-modal-in {
-  animation: modal-in 0.28s ease-out both;
-}
-
-.stagger-1 {
+@utility stagger-1 {
   animation-delay: 0.04s;
 }
-.stagger-2 {
+@utility stagger-2 {
   animation-delay: 0.08s;
 }
-.stagger-3 {
+@utility stagger-3 {
   animation-delay: 0.12s;
 }
-.stagger-4 {
+@utility stagger-4 {
   animation-delay: 0.16s;
+}
+
+@layer base {
+  :root {
+    --bg-base: #eef2ef;
+    --bg-panel: #ffffff;
+    --bg-sidebar: #0f2a20;
+    --bg-sidebar-hover: rgba(255, 255, 255, 0.06);
+    --bg-sidebar-active: rgba(61, 168, 118, 0.18);
+    --text-sidebar: #c5d9ce;
+    --text-sidebar-active: #ffffff;
+    --accent: #1f6f4a;
+    --accent-soft: #e8f5ee;
+    --shadow-card: 0 1px 2px rgba(15, 42, 32, 0.04), 0 8px 24px rgba(15, 42, 32, 0.05);
+    --shadow-card-hover: 0 2px 4px rgba(15, 42, 32, 0.06), 0 12px 28px rgba(15, 42, 32, 0.08);
+  }
+
+  body {
+    @apply m-0 min-w-[320px] font-sans text-ink antialiased;
+    background:
+      radial-gradient(ellipse 80% 50% at 100% -10%, rgba(45, 138, 94, 0.08), transparent 50%),
+      radial-gradient(ellipse 60% 40% at 0% 100%, rgba(15, 42, 32, 0.05), transparent 45%),
+      linear-gradient(180deg, #f0f4f1 0%, #e8ede9 100%);
+    background-attachment: fixed;
+  }
+
+  button {
+    @apply cursor-pointer font-[inherit];
+  }
 }

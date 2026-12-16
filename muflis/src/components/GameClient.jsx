@@ -264,7 +264,7 @@ function LobbyMenuDropdown({ open, anchorRef, onSelect, onClose, hasCloseUrl = f
 
   return (
     <div
-      className="lobby-menu"
+      className="fixed z-[80] grid min-w-[220px] gap-0.5 rounded-[16px] border border-[rgba(255,214,130,0.28)] bg-[linear-gradient(180deg,rgba(70,12,20,0.94),rgba(28,5,10,0.96))] p-2 shadow-[0_18px_40px_rgba(0,0,0,0.5)] backdrop-blur-[20px]"
       ref={panelRef}
       role="menu"
       aria-label="Lobby menu"
@@ -275,11 +275,11 @@ function LobbyMenuDropdown({ open, anchorRef, onSelect, onClose, hasCloseUrl = f
           key={option.id}
           type="button"
           role="menuitem"
-          className="lobby-menu__item"
+          className="grid w-full cursor-pointer gap-0.5 rounded-[12px] border-0 bg-transparent px-3 py-[11px] text-left text-[#fff4e4] transition-colors duration-150 hover:bg-[rgba(255,214,150,0.1)]"
           onClick={() => onSelect(option.id)}
         >
-          <strong>{option.label}</strong>
-          <span>{option.hint}</span>
+          <strong className="text-[13px] font-medium tracking-[0.01em] md:font-bold">{option.label}</strong>
+          <span className="text-[11px] font-medium text-[rgba(255,236,210,0.68)]">{option.hint}</span>
         </button>
       ))}
     </div>
@@ -292,23 +292,38 @@ function LobbyRulesModal({ open, onClose }) {
   }
 
   return (
-    <div className="lobby-rules" role="dialog" aria-modal="true" aria-label={`How to play ${GAME_VARIANT.label}`}>
-      <button type="button" className="lobby-rules__backdrop" onClick={onClose} aria-label="Close rules" />
-      <div className="lobby-rules__panel">
-        <header className="lobby-rules__header">
-          <h2>How to Play {GAME_VARIANT.label}</h2>
-          <button type="button" className="lobby-rules__close" onClick={onClose} aria-label="Close">
+    <div className="fixed inset-0 z-40 grid place-items-center p-[clamp(12px,4vw,24px)]" role="dialog" aria-modal="true" aria-label={`How to play ${GAME_VARIANT.label}`}>
+      <button
+        type="button"
+        className="absolute inset-0 cursor-pointer border-0 bg-[rgba(6,1,3,0.72)] backdrop-blur-[4px]"
+        onClick={onClose}
+        aria-label="Close rules"
+      />
+      <div className="relative z-[1] max-h-[min(78dvh,560px)] w-[min(100%,440px)] overflow-auto rounded-[20px] border border-[rgba(255,214,130,0.28)] bg-[linear-gradient(165deg,rgba(90,16,24,0.96),rgba(28,5,10,0.98))] px-[18px] pb-[18px] pt-5 text-[#fff4e4] shadow-[0_28px_56px_rgba(0,0,0,0.55)]">
+        <header className="mb-2.5 flex items-center justify-between gap-3">
+          <h2 className="m-0 font-[family-name:var(--font-display)] text-[clamp(1.15rem,4vw,1.4rem)] font-extrabold tracking-[-0.02em] text-[#ffe9b0]">
+            How to Play {GAME_VARIANT.label}
+          </h2>
+          <button
+            type="button"
+            className="grid h-[34px] w-[34px] cursor-pointer place-items-center rounded-full border border-[rgba(232,181,60,0.45)] bg-[rgba(12,2,5,0.45)] text-[22px] leading-none text-[#ffe9b0] transition-colors duration-150 hover:bg-[rgba(255,214,150,0.12)]"
+            onClick={onClose}
+            aria-label="Close"
+          >
             ×
           </button>
         </header>
-        <p className="lobby-rules__intro">
+        <p className="mb-3.5 mt-0 text-[13px] leading-normal text-[rgba(255,236,210,0.68)]">
           {GAME_VARIANT.rulesIntro}
         </p>
-        <ul className="lobby-rules__list">
+        <ul className="m-0 grid list-none gap-2 p-0">
           {GAME_VARIANT.rules.map((rule) => (
-            <li key={rule.title}>
-              <strong>{rule.title}</strong>
-              <span>{rule.description}</span>
+            <li
+              key={rule.title}
+              className="grid gap-[3px] rounded-[14px] border border-[rgba(232,181,60,0.18)] bg-[rgba(12,2,5,0.35)] px-3 py-[11px]"
+            >
+              <strong className="text-sm font-bold text-[#ffe9b0]">{rule.title}</strong>
+              <span className="text-xs leading-[1.45] text-[rgba(255,236,210,0.68)]">{rule.description}</span>
             </li>
           ))}
         </ul>
@@ -336,24 +351,26 @@ function SessionExpiredModal({ open, message, closeUrl }) {
   return (
     <dialog
       ref={dialogRef}
-      className="leave-confirm"
+      className="fixed inset-0 z-[90] m-0 h-full max-h-none w-full max-w-none overflow-y-auto border-0 bg-transparent p-5 open:grid open:place-items-center backdrop:bg-[rgba(4,8,12,0.72)] backdrop:backdrop-blur-[6px]"
       aria-labelledby="session-expired-title"
       aria-describedby="session-expired-copy"
       onCancel={(event) => {
         event.preventDefault();
       }}
     >
-      <div className="leave-confirm__panel">
-        <header className="leave-confirm__header">
-          <h2 id="session-expired-title">Session Expired</h2>
+      <div className="relative z-[1] w-[min(100%,360px)] rounded-[22px] border border-[rgba(240,221,179,0.22)] bg-[linear-gradient(180deg,rgba(12,36,40,0.98),rgba(5,16,20,0.99))] px-5 pb-[18px] pt-[22px] text-[#fff6e8] shadow-[0_24px_48px_rgba(0,0,0,0.45)]">
+        <header className="mb-2.5">
+          <h2 id="session-expired-title" className="m-0 font-[family-name:var(--font-display)] text-[clamp(1.2rem,4vw,1.45rem)] font-extrabold tracking-[0.04em] text-[#ffe9b0]">
+            Session Expired
+          </h2>
         </header>
-        <p id="session-expired-copy" className="leave-confirm__copy">
+        <p id="session-expired-copy" className="mb-[18px] mt-0 text-sm leading-normal text-[rgba(255,244,221,0.82)]">
           {message || "Your game session is invalid or has expired. Wagering has been paused."}
         </p>
-        <div className="leave-confirm__actions">
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            className="leave-confirm__button leave-confirm__button--leave"
+            className="min-h-[46px] cursor-pointer rounded-full border border-[rgba(255,180,140,0.34)] bg-[linear-gradient(180deg,rgba(92,24,28,0.94),rgba(42,8,12,0.98))] text-xs font-black uppercase tracking-[0.12em] text-[#ffe6c8] transition duration-150 hover:border-[rgba(255,206,150,0.5)] hover:bg-[linear-gradient(180deg,rgba(112,30,34,0.96),rgba(52,10,14,0.98))] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#ffe9b0] active:translate-y-[1px] disabled:cursor-default disabled:opacity-70"
             onClick={() => exitGame(closeUrl)}
           >
             {closeUrl ? "Return to Lobby" : "Close Game"}
@@ -385,7 +402,7 @@ function LeaveTableConfirmModal({ open, onCancel, onConfirm, confirming, error }
   return (
     <dialog
       ref={dialogRef}
-      className="leave-confirm"
+      className="fixed inset-0 z-[90] m-0 h-full max-h-none w-full max-w-none overflow-y-auto border-0 bg-transparent p-5 open:grid open:place-items-center backdrop:bg-[rgba(4,8,12,0.72)] backdrop:backdrop-blur-[6px]"
       aria-labelledby="leave-confirm-title"
       aria-describedby="leave-confirm-copy"
       aria-busy={confirming}
@@ -397,18 +414,20 @@ function LeaveTableConfirmModal({ open, onCancel, onConfirm, confirming, error }
         if (event.target === event.currentTarget && !confirming) onCancel();
       }}
     >
-      <div className="leave-confirm__panel">
-        <header className="leave-confirm__header">
-          <h2 id="leave-confirm-title">Leave Table?</h2>
+      <div className="relative z-[1] w-[min(100%,360px)] rounded-[22px] border border-[rgba(240,221,179,0.22)] bg-[linear-gradient(180deg,rgba(12,36,40,0.98),rgba(5,16,20,0.99))] px-5 pb-[18px] pt-[22px] text-[#fff6e8] shadow-[0_24px_48px_rgba(0,0,0,0.45)]">
+        <header className="mb-2.5">
+          <h2 id="leave-confirm-title" className="m-0 font-[family-name:var(--font-display)] text-[clamp(1.2rem,4vw,1.45rem)] font-extrabold tracking-[0.04em] text-[#ffe9b0]">
+            Leave Table?
+          </h2>
         </header>
-        <p id="leave-confirm-copy" className="leave-confirm__copy">
+        <p id="leave-confirm-copy" className="mb-[18px] mt-0 text-sm leading-normal text-[rgba(255,244,221,0.82)]">
           Going back will leave this table and forfeit the current round. Are you sure you want to exit?
         </p>
-        {error ? <p className="leave-confirm__error" role="alert">{error}</p> : null}
-        <div className="leave-confirm__actions">
+        {error ? <p className="mb-[18px] mt-0 text-sm leading-normal text-[#ffb4b4]" role="alert">{error}</p> : null}
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            className="leave-confirm__button leave-confirm__button--stay"
+            className="min-h-[46px] cursor-pointer rounded-full border border-[rgba(240,221,179,0.28)] bg-[linear-gradient(180deg,rgba(255,255,255,0.1),rgba(255,255,255,0.04))] text-xs font-black uppercase tracking-[0.12em] text-[#ffe9b0] transition duration-150 hover:enabled:border-[rgba(240,221,179,0.46)] hover:enabled:bg-[linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.06))] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#ffe9b0] active:enabled:translate-y-[1px] disabled:cursor-default disabled:opacity-70"
             onClick={onCancel}
             disabled={confirming}
           >
@@ -416,7 +435,7 @@ function LeaveTableConfirmModal({ open, onCancel, onConfirm, confirming, error }
           </button>
           <button
             type="button"
-            className="leave-confirm__button leave-confirm__button--leave"
+            className="min-h-[46px] cursor-pointer rounded-full border border-[rgba(255,180,140,0.34)] bg-[linear-gradient(180deg,rgba(92,24,28,0.94),rgba(42,8,12,0.98))] text-xs font-black uppercase tracking-[0.12em] text-[#ffe6c8] transition duration-150 hover:enabled:border-[rgba(255,206,150,0.5)] hover:enabled:bg-[linear-gradient(180deg,rgba(112,30,34,0.96),rgba(52,10,14,0.98))] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#ffe9b0] active:enabled:translate-y-[1px] disabled:cursor-default disabled:opacity-70"
             onClick={onConfirm}
             disabled={confirming}
           >
@@ -459,24 +478,24 @@ function PublicTableJoiningScreen({ message, mode = "matchmaking", onExitLobby }
   const ring = 2 * Math.PI * 54;
 
   return (
-    <section className="joining-screen menu-screen">
-      <div className="app-frame app-frame-surface app-frame-clip joining-screen__frame">
-        <div className="joining-screen__atmosphere" aria-hidden="true">
-          <span className="joining-screen__orb joining-screen__orb--a" />
-          <span className="joining-screen__orb joining-screen__orb--b" />
-          <span className="joining-screen__orb joining-screen__orb--c" />
+    <section className="relative z-[1] flex min-h-dvh w-full overflow-hidden bg-[radial-gradient(ellipse_80%_55%_at_50%_-10%,#8b1520_0%,transparent_58%),radial-gradient(ellipse_70%_50%_at_100%_100%,rgba(240,58,45,0.22),transparent_48%),radial-gradient(ellipse_60%_40%_at_0%_80%,rgba(160,20,30,0.35),transparent_45%),linear-gradient(180deg,#2a070c_0%,#140306_55%,#0a0204_100%)] text-[#fff4e8]">
+      <div className="relative h-dvh w-full max-w-full overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <span className="absolute left-[12%] top-[8%] h-[min(42vw,280px)] w-[min(42vw,280px)] rounded-full bg-[rgba(240,58,45,0.45)] opacity-55 blur-[48px] motion-safe:animate-[joining-orb_9s_ease-in-out_infinite]" />
+          <span className="absolute bottom-[18%] right-[6%] h-[min(48vw,320px)] w-[min(48vw,320px)] rounded-full bg-[rgba(239,194,78,0.18)] opacity-55 blur-[48px] motion-safe:animate-[joining-orb_9s_ease-in-out_-3s_infinite]" />
+          <span className="absolute -bottom-[8%] left-[40%] h-[min(56vw,360px)] w-[min(56vw,360px)] rounded-full bg-[rgba(167,20,19,0.5)] opacity-55 blur-[48px] motion-safe:animate-[joining-orb_9s_ease-in-out_-5.5s_infinite]" />
         </div>
 
-        <div className="joining-screen__content">
-          <div className="joining-screen__stage">
-            <div className="joining-screen__chip">
-              <span className="joining-screen__chip-dot" />
+        <div className="relative z-[1] flex h-full items-center justify-center px-[clamp(16px,4vw,32px)] pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(20px,env(safe-area-inset-top))] short-screen:items-start short-screen:overflow-y-auto short-screen:overscroll-y-contain">
+          <div className="flex w-full max-w-[36rem] flex-col items-center text-center motion-safe:animate-[joining-rise_0.7s_cubic-bezier(0.22,1,0.36,1)_both] md:max-w-[40rem]">
+            <div className="mb-[clamp(18px,4vh,28px)] inline-flex items-center gap-2 rounded-full border border-white/14 bg-white/[0.07] px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[rgba(255,236,210,0.9)] backdrop-blur-[14px] short-screen:mb-3.5">
+              <span className="h-[7px] w-[7px] rounded-full bg-[#ff5a4a] shadow-[0_0_0_4px_rgba(255,90,74,0.18),0_0_16px_rgba(255,90,74,0.7)] motion-safe:animate-[joining-pulse_1.8s_ease-in-out_infinite]" />
               {isSync ? "Syncing session" : `${GAME_VARIANT.label} table`}
             </div>
 
-            <div className="joining-screen__ring-wrap" aria-live="polite" aria-atomic="true">
-              <div className="joining-screen__ring">
-                <svg className="joining-screen__ring-svg" viewBox="0 0 140 140" aria-hidden="true">
+            <div className="relative mb-[clamp(18px,4vh,28px)] short-screen:mb-3.5" aria-live="polite" aria-atomic="true">
+              <div className="relative h-[clamp(190px,48vw,230px)] w-[clamp(190px,48vw,230px)] short-screen:h-[160px] short-screen:w-[160px]">
+                <svg className="pointer-events-none absolute inset-0 z-[2] h-full w-full -rotate-90" viewBox="0 0 140 140" aria-hidden="true">
                   <defs>
                     <linearGradient id="joiningRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                       <stop offset="0%" stopColor="#ff8a72" />
@@ -485,14 +504,14 @@ function PublicTableJoiningScreen({ message, mode = "matchmaking", onExitLobby }
                     </linearGradient>
                   </defs>
                   <circle
-                    className="joining-screen__ring-track"
+                    className="fill-none stroke-[rgba(255,255,255,0.12)] stroke-[5]"
                     cx="70"
                     cy="70"
                     r="54"
                     fill="none"
                   />
                   <circle
-                    className="joining-screen__ring-value"
+                    className="fill-none stroke-[5] [stroke-linecap:round] transition-[stroke-dashoffset] duration-[350ms] ease-out drop-shadow-[0_0_10px_rgba(255,90,74,0.55)]"
                     cx="70"
                     cy="70"
                     r="54"
@@ -505,61 +524,61 @@ function PublicTableJoiningScreen({ message, mode = "matchmaking", onExitLobby }
                   />
                 </svg>
 
-                <div className="joining-screen__spinner" aria-hidden="true" />
+                <div className="pointer-events-none absolute inset-[8%] z-[1] rounded-full border-2 border-transparent border-r-[rgba(255,107,90,0.35)] border-t-[rgba(255,214,120,0.85)] motion-safe:animate-[joining-spin_1.15s_linear_infinite]" aria-hidden="true" />
 
-                <div className="joining-screen__ring-core">
-                  <span className="joining-screen__cards" aria-hidden="true">
+                <div className="absolute inset-[14%] z-[3] flex flex-col items-center justify-center gap-1 rounded-full border border-[rgba(255,220,170,0.18)] bg-[radial-gradient(circle_at_50%_30%,rgba(255,90,74,0.2),transparent_55%),linear-gradient(160deg,rgba(90,14,22,0.95),rgba(28,6,10,0.98))] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-12px_24px_rgba(0,0,0,0.28),0_16px_36px_rgba(0,0,0,0.4)]">
+                  <span className="mb-0.5 flex h-[clamp(26px,5.8vw,36px)] items-center justify-center" aria-hidden="true">
                     <Image
                       src="/newAssets/bg-remo-cards-Photoroom.png"
                       alt=""
                       width={52}
                       height={48}
                       sizes="(max-width: 480px) 40px, 52px"
-                      className="joining-screen__cards-img"
+                      className="h-[clamp(26px,5.8vw,36px)] w-auto max-w-[clamp(54px,14vw,74px)] object-contain drop-shadow-[0_3px_8px_rgba(0,0,0,0.45)]"
                     />
                   </span>
-                  <span className="joining-screen__ring-label">
+                  <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-[rgba(255,230,200,0.62)]">
                     {isSync ? "Please wait" : "Search time"}
                   </span>
-                  <strong className="joining-screen__ring-time">
+                  <strong className="font-mono text-[clamp(1.7rem,6.5vw,2.15rem)] font-extrabold leading-none tracking-[0.04em] text-[#ffe7b0] tabular-nums [text-shadow:0_0_24px_rgba(239,194,78,0.4)]">
                     {isSync ? "--:--" : timerLabel}
                   </strong>
-                  <span className="joining-screen__ring-pct">{Math.round(progressPercent)}%</span>
+                  <span className="mt-0.5 text-[11px] font-bold tracking-[0.06em] text-[rgba(255,150,130,0.9)]">{Math.round(progressPercent)}%</span>
                 </div>
               </div>
             </div>
 
-            <h1 className="joining-screen__title">
+            <h1 className="m-0 text-[clamp(1.55rem,5.5vw,2.05rem)] font-extrabold leading-[1.15] tracking-[-0.03em] text-[#fff7ec]">
               {isSync ? "Loading table" : `Finding your ${GAME_VARIANT.label} table`}
             </h1>
-            <p className="joining-screen__message">{message}</p>
+            <p className="mt-3.5 mb-0 w-full max-w-[min(100%,36rem)] text-[clamp(1.2rem,4vw,1.45rem)] font-semibold leading-normal text-[rgba(255,236,214,0.86)]">{message}</p>
 
-            <ol className="joining-screen__steps">
-              <li className="joining-screen__step is-done">
-                <span className="joining-screen__step-num">1</span>
+            <ol className="mt-[clamp(20px,4vh,28px)] mb-0 flex w-full list-none items-stretch justify-center gap-2 p-0 short-screen:mt-3.5">
+              <li className="inline-flex min-w-0 flex-1 items-center justify-center gap-2.5 rounded-[16px] border border-[rgba(255,107,90,0.4)] bg-[rgba(240,58,45,0.16)] px-3 py-3.5 text-[clamp(0.95rem,2.8vw,1.1rem)] font-bold tracking-[0.04em] text-[#ffd2c8] transition-colors duration-[250ms] tiny-phone:flex-col tiny-phone:gap-1.5 tiny-phone:px-1.5 tiny-phone:py-3 tiny-phone:text-[0.9rem]">
+                <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-[linear-gradient(180deg,#ff6b5a,#c61d1a)] text-[0.85rem] font-extrabold text-white shadow-[0_0_12px_rgba(255,107,90,0.45)]">1</span>
                 {isSync ? "Recover" : "Seat"}
               </li>
-              <li className={`joining-screen__step ${progressPercent > 40 ? "is-active" : ""}`}>
-                <span className="joining-screen__step-num">2</span>
+              <li className={`inline-flex min-w-0 flex-1 items-center justify-center gap-2.5 rounded-[16px] border px-3 py-3.5 text-[clamp(0.95rem,2.8vw,1.1rem)] font-bold tracking-[0.04em] transition-colors duration-[250ms] tiny-phone:flex-col tiny-phone:gap-1.5 tiny-phone:px-1.5 tiny-phone:py-3 tiny-phone:text-[0.9rem] ${progressPercent > 40 ? "border-[rgba(255,107,90,0.4)] bg-[rgba(240,58,45,0.16)] text-[#ffd2c8]" : "border-white/10 bg-white/[0.04] text-[rgba(255,236,214,0.42)]"}`}>
+                <span className={`grid h-[26px] w-[26px] place-items-center rounded-full text-[0.85rem] font-extrabold ${progressPercent > 40 ? "bg-[linear-gradient(180deg,#ff6b5a,#c61d1a)] text-white shadow-[0_0_12px_rgba(255,107,90,0.45)]" : "bg-white/[0.08] text-[rgba(255,236,214,0.55)]"}`}>2</span>
                 {isSync ? "Sync" : "Match"}
               </li>
-              <li className={`joining-screen__step ${progressPercent > 75 ? "is-active" : ""}`}>
-                <span className="joining-screen__step-num">3</span>
+              <li className={`inline-flex min-w-0 flex-1 items-center justify-center gap-2.5 rounded-[16px] border px-3 py-3.5 text-[clamp(0.95rem,2.8vw,1.1rem)] font-bold tracking-[0.04em] transition-colors duration-[250ms] tiny-phone:flex-col tiny-phone:gap-1.5 tiny-phone:px-1.5 tiny-phone:py-3 tiny-phone:text-[0.9rem] ${progressPercent > 75 ? "border-[rgba(255,107,90,0.4)] bg-[rgba(240,58,45,0.16)] text-[#ffd2c8]" : "border-white/10 bg-white/[0.04] text-[rgba(255,236,214,0.42)]"}`}>
+                <span className={`grid h-[26px] w-[26px] place-items-center rounded-full text-[0.85rem] font-extrabold ${progressPercent > 75 ? "bg-[linear-gradient(180deg,#ff6b5a,#c61d1a)] text-white shadow-[0_0_12px_rgba(255,107,90,0.45)]" : "bg-white/[0.08] text-[rgba(255,236,214,0.55)]"}`}>3</span>
                 Ready
               </li>
             </ol>
 
-            <p className="joining-screen__hint">
+            <p className="mt-[clamp(16px,3vh,22px)] mb-0 text-[clamp(0.75rem,2.3vw,0.84rem)] leading-[1.45] text-[rgba(255,230,180,0.5)]">
               {isSync
                 ? "Your table will reopen automatically."
                 : `Searching ${timerLabel} · opens when a seat is ready`}
             </p>
 
             {typeof onExitLobby === "function" ? (
-              <div className="joining-screen__exit">
+              <div className="mt-[clamp(18px,3.5vh,28px)] flex w-full justify-center">
                 <button
                   type="button"
-                  className="joining-screen__exit-button"
+                  className="min-w-[min(100%,220px)] cursor-pointer rounded-full border border-[rgba(255,180,140,0.4)] bg-[linear-gradient(180deg,rgba(92,24,28,0.96),rgba(42,8,12,0.98))] px-[22px] py-3 text-xs font-black uppercase tracking-[0.14em] text-[#ffe6c8] shadow-[0_14px_28px_rgba(0,0,0,0.32)] transition duration-150 hover:border-[rgba(255,206,150,0.55)] hover:bg-[linear-gradient(180deg,rgba(112,30,34,0.98),rgba(52,10,14,0.98))] active:translate-y-[1px]"
                   onClick={onExitLobby}
                 >
                   Exit Lobby
@@ -575,13 +594,14 @@ function PublicTableJoiningScreen({ message, mode = "matchmaking", onExitLobby }
 
 function AceFan() {
   return (
-    <span className="variant-card__fan" aria-hidden="true">
+    <span className="relative z-[1] grid place-items-center" aria-hidden="true">
       <Image
         src="/newAssets/bg-remo-cards-Photoroom.png"
         alt=""
         width={132}
         height={124}
         sizes="132px"
+        className="h-auto max-h-[clamp(68px,12vh,108px)] w-full max-w-[clamp(76px,14vh,120px)] -rotate-6 object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.45)] transition-transform duration-[220ms] ease-out group-hover:-rotate-2 group-hover:scale-[1.04]"
         priority
       />
     </span>
@@ -596,28 +616,26 @@ const TRIPLE_ACE_HERO_CARDS = [
 
 function VariantHeroCards() {
   return (
-    <div className="variant-lobby__cards" aria-hidden="true">
+    <div className="relative mb-[18px] h-[126px] w-[210px] compact-phone:mb-3 compact-phone:scale-[0.92]" aria-hidden="true">
       {TRIPLE_ACE_HERO_CARDS.map((card, index) => (
         <div
           key={`${card.rank}-${card.suit}-${index}`}
-          className={`variant-lobby__card ${
-            card.tone === "red" ? "is-red" : "is-black"
+          className={`absolute left-1/2 top-2 -ml-[38px] flex h-[106px] w-[76px] origin-bottom select-none items-center justify-center rounded-[10px] border-0 bg-[linear-gradient(180deg,#ffffff_0%,#fafafa_100%)] shadow-[-3px_10px_20px_rgba(0,0,0,0.52),0_2px_6px_rgba(0,0,0,0.28)] ${
+            card.tone === "red" ? "text-[#e60000]" : "text-[#111111]"
           }`}
           style={{
-            "--card-angle": `${card.angle}deg`,
-            "--card-x": `${card.x}px`,
-            "--card-y": `${card.y}px`,
+            transform: `translate(${card.x}px, ${card.y}px) rotate(${card.angle}deg)`,
             zIndex: index + 1,
           }}
         >
-          <span className="variant-lobby__card-corner variant-lobby__card-corner--top">
-            <b>{card.rank}</b>
-            <i>{card.suit}</i>
+          <span className="absolute left-[6px] top-[5px] flex flex-col items-center leading-[0.95]">
+            <b className="font-[Georgia,'Times_New_Roman',serif] text-base font-bold tracking-[-0.02em]">{card.rank}</b>
+            <i className="mt-[1px] text-[13px] not-italic">{card.suit}</i>
           </span>
-          <span className="variant-lobby__card-center">{card.suit}</span>
-          <span className="variant-lobby__card-corner variant-lobby__card-corner--bottom">
-            <b>{card.rank}</b>
-            <i>{card.suit}</i>
+          <span className="text-[32px] leading-none">{card.suit}</span>
+          <span className="absolute bottom-[5px] right-[6px] flex rotate-180 flex-col items-center leading-[0.95]">
+            <b className="font-[Georgia,'Times_New_Roman',serif] text-base font-bold tracking-[-0.02em]">{card.rank}</b>
+            <i className="mt-[1px] text-[13px] not-italic">{card.suit}</i>
           </span>
         </div>
       ))}
@@ -1511,10 +1529,7 @@ export default function GameClient({
     };
   }, [handleExitTable, shouldKickForLowBalance]);
 
-  const shellClassName = [
-    "app-shell",
-    isMobileDevice ? "is-mobile-device" : "",
-  ].filter(Boolean).join(" ");
+  const shellClassName = "relative h-dvh min-h-dvh overflow-hidden";
 
   const handleDealCardSound = useCallback(() => {
     gameplaySoundApiRef.current.playDealCard();
@@ -1535,21 +1550,26 @@ export default function GameClient({
   }
 
   useEffect(() => {
-    document.body.classList.toggle("app-body-mobile", isMobileDevice);
+    document.body.classList.toggle("overscroll-none", isMobileDevice);
 
     return () => {
-      document.body.classList.remove("app-body-mobile");
+      document.body.classList.remove("overscroll-none");
     };
   }, [isMobileDevice]);
 
-  let pageContent = <main className="casino-page casino-page-menu" />;
+  const pageMenuClass =
+    "relative h-dvh min-h-dvh w-full overflow-hidden p-0 [background:var(--lobby-bg)]";
+  const pageTableClass =
+    "relative h-dvh min-h-dvh w-full max-w-none overflow-hidden bg-[linear-gradient(rgba(18,10,5,0.5),rgba(18,10,5,0.74))] bg-[#180e09] p-0";
+
+  let pageContent = <main className={pageMenuClass} />;
 
   if (screen !== null) {
     if (activeLoading) {
       const publicJoinMessage = activeError || "Connecting you to the live table. Please wait a moment.";
 
       pageContent = (
-        <main className={`casino-page ${screen === "table" ? "casino-page-table" : "casino-page-menu"}`}>
+        <main className={screen === "table" ? pageTableClass : pageMenuClass}>
           {screen === "table" ? (
             <PublicTableJoiningScreen
               message={publicJoinMessage}
@@ -1566,52 +1586,52 @@ export default function GameClient({
       );
     } else {
       pageContent = (
-        <main className={`casino-page ${screen === "table" ? "casino-page-table" : "casino-page-menu"}`}>
+        <main className={screen === "table" ? pageTableClass : pageMenuClass}>
           {screen === "menu" ? (
-            <section className="variant-lobby relative z-[1] flex h-dvh w-full flex-col overflow-hidden">
-              <header className="lobby-topbar">
-                <span className="lobby-topbar__avatar">
+            <section className="relative z-[1] flex h-dvh w-full flex-col overflow-hidden bg-[radial-gradient(ellipse_85%_58%_at_50%_42%,rgba(128,16,30,0.92)_0%,rgba(74,8,16,0.95)_45%,rgba(28,3,7,0.99)_82%,#130104_100%)] text-[#fff6e8]">
+              <header className="relative z-[6] flex flex-none items-center gap-[clamp(8px,2vw,14px)] px-[clamp(12px,3.5vw,36px)] pb-1.5 pt-[max(10px,env(safe-area-inset-top))] short-screen:pb-1 short-screen:pt-[max(6px,env(safe-area-inset-top))]">
+                <span className="relative grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-full border-2 border-[rgba(240,190,80,0.85)] bg-[linear-gradient(160deg,#6b1420,#2a060c)] shadow-[0_6px_16px_rgba(0,0,0,0.4)] short-screen:h-[42px] short-screen:w-[42px]">
                   <Image
-                    src="/newAssets/avatars/avatar2.png"
+                    src="/newAssets/avatars/avatar1.png"
                     alt="Player avatar"
                     width={52}
                     height={52}
+                    className="h-full w-full rounded-full object-cover"
                   />
                 </span>
 
-                <div className="lobby-topbar__plate">
-                  <div className="lobby-topbar__pod">
-                    <strong className="lobby-topbar__name">
+                <div className="relative flex h-[52px] min-w-0 flex-1 items-center justify-between rounded-[18px] border border-[rgba(255,214,130,0.28)] bg-[linear-gradient(115deg,transparent_38%,rgba(255,236,190,0.14)_48%,transparent_58%),linear-gradient(180deg,rgba(90,16,24,0.72),rgba(36,6,12,0.78))] bg-[length:200%_100%,100%_100%] bg-[position:-40%_0,0_0] bg-no-repeat pl-3.5 pr-2 shadow-[inset_0_1px_0_rgba(255,230,180,0.16),0_10px_28px_rgba(0,0,0,0.35)] backdrop-blur-[18px] backdrop-saturate-[1.2] motion-safe:animate-[lobby-plate-sheen_7s_ease-in-out_infinite] short-screen:h-[44px]">
+                  <div className="relative flex min-w-0 max-w-[48%] flex-auto items-center p-0">
+                    <strong className="relative z-[2] truncate text-[clamp(14px,3.2vw,17px)] font-bold leading-[1.15] tracking-[0.01em] text-[#fff4e4]">
                       {displayedUsername}
                     </strong>
                   </div>
 
-                  <div className="lobby-topbar__center">
-                    <span className="lobby-topbar__wallet">
+                  <div className="flex min-w-0 flex-none items-center justify-end gap-2.5 px-1">
+                    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[rgba(255,210,130,0.28)] bg-[rgba(12,2,5,0.55)] py-1.5 pl-2 pr-3 shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)]">
                       <Image
                         src="/newAssets/chip.png"
                         alt=""
                         width={24}
                         height={22}
                         aria-hidden="true"
-                        className="object-contain"
-                        style={{ width: 20, height: "auto" }}
+                        className="h-auto w-5 object-contain lg:w-6"
                       />
-                      <b>{walletBalanceLabel}</b>
+                      <b className="truncate text-[clamp(13px,3vw,16px)] font-extrabold leading-[1.1] text-[#ffe4a8] tabular-nums">{walletBalanceLabel}</b>
                     </span>
                   </div>
                 </div>
 
-                <div className="lobby-topbar__menu-wrap" ref={lobbyMenuAnchorRef}>
+                <div className="relative flex-none" ref={lobbyMenuAnchorRef}>
                   <button
                     type="button"
-                    className="lobby-topbar__menu"
+                    className="relative grid h-12 w-12 flex-none cursor-pointer place-items-center rounded-full border border-[rgba(255,214,130,0.28)] bg-[linear-gradient(160deg,rgba(160,28,40,0.85),rgba(70,10,18,0.9))] text-[#ffdfa0] shadow-[0_8px_18px_rgba(0,0,0,0.35)] backdrop-blur-[12px] transition duration-[180ms] hover:-translate-y-[1px] hover:scale-[1.03] hover:border-[rgba(255,220,140,0.55)] hover:shadow-[0_12px_24px_rgba(0,0,0,0.4)] aria-expanded:-translate-y-[1px] aria-expanded:scale-[1.03] aria-expanded:border-[rgba(255,220,140,0.55)] aria-expanded:shadow-[0_12px_24px_rgba(0,0,0,0.4)] short-screen:h-[42px] short-screen:w-[42px]"
                     onClick={() => setLobbyMenuOpen((open) => !open)}
                     aria-label="Open menu"
                     aria-expanded={lobbyMenuOpen}
                     aria-haspopup="menu"
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                    <svg className="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
                       <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
                     </svg>
                   </button>
@@ -1628,29 +1648,33 @@ export default function GameClient({
 
               <LobbyRulesModal open={lobbyRulesOpen} onClose={closeLobbyRules} />
 
-              <div className="variant-lobby__body">
-                <div className="variant-lobby__hero" aria-label={GAME_VARIANT.title}>
+              <div className="flex flex-1 items-center justify-center overflow-y-auto px-6 pb-[max(28px,env(safe-area-inset-bottom))] pt-5">
+                <div className="flex w-full max-w-[360px] flex-col items-center text-center" aria-label={GAME_VARIANT.title}>
                   <VariantHeroCards variantId={GAME_VARIANT.id} />
 
-                  <h1 className="variant-lobby__title">{GAME_VARIANT.title}</h1>
+                  <h1 className="m-0 bg-[linear-gradient(180deg,#fff3b6_0%,#f5c961_52%,#c98a22_100%)] bg-clip-text font-[family-name:var(--font-display)] text-[clamp(1.95rem,7.6vw,2.55rem)] font-extrabold leading-[1.12] tracking-[0.015em] text-transparent drop-shadow-[0_3px_10px_rgba(0,0,0,0.45)]">
+                    {GAME_VARIANT.title}
+                  </h1>
 
-                  <div className="variant-lobby__divider" aria-hidden="true">
-                    <span className="variant-lobby__divider-line" />
-                    <svg className="variant-lobby__spade" viewBox="0 0 24 24" fill="currentColor">
+                  <div className="mx-auto my-3 flex w-[196px] items-center justify-center gap-3" aria-hidden="true">
+                    <span className="h-px flex-1 bg-[linear-gradient(90deg,transparent_0%,rgba(239,198,108,0.85)_50%,transparent_100%)]" />
+                    <svg className="h-[18px] w-[18px] shrink-0 text-[#f0c25c]" viewBox="0 0 24 24" fill="currentColor">
                       <path d="M12 2C9.2 6.1 4 9.5 4 13.7 4 16.5 6.2 18.5 8.8 18.5c1.2 0 2.2-.5 2.7-1.2-.2 1.8-.9 3.4-2.1 4.7h5.2c-1.2-1.3-1.9-2.9-2.1-4.7.5.7 1.5 1.2 2.7 1.2 2.6 0 4.8-2 4.8-4.8C20 9.5 14.8 6.1 12 2Z" />
                     </svg>
-                    <span className="variant-lobby__divider-line" />
+                    <span className="h-px flex-1 bg-[linear-gradient(90deg,transparent_0%,rgba(239,198,108,0.85)_50%,transparent_100%)]" />
                   </div>
 
-                  <p className="variant-lobby__tagline">{GAME_VARIANT.tagline}</p>
+                  <p className="mb-[34px] mt-0 text-[15px] font-medium tracking-[0.01em] text-[rgba(255,244,230,0.9)] compact-phone:mb-[26px] compact-phone:text-[13.5px]">
+                    {GAME_VARIANT.tagline}
+                  </p>
 
-                  <div className="variant-lobby__actions">
+                  <div className="flex w-full flex-col gap-[15px]">
                     <button
                       type="button"
                       onClick={handlePlayPublicTable}
-                      className="variant-lobby__btn variant-lobby__btn--play"
+                      className="flex h-[54px] w-full cursor-pointer items-center justify-center gap-[11px] rounded-full border-[1.5px] border-[rgba(255,241,178,0.85)] bg-[linear-gradient(180deg,#ffe88f_0%,#f3be46_52%,#c98614_100%)] text-[20px] font-extrabold tracking-[0.01em] text-[#1c0b02] shadow-[inset_0_2px_2px_rgba(255,255,255,0.6),inset_0_-2px_4px_rgba(132,74,4,0.45),0_10px_26px_rgba(0,0,0,0.45)] transition duration-[160ms] hover:-translate-y-[1px] hover:brightness-105 active:scale-[0.98] compact-phone:h-[50px] compact-phone:text-[18px]"
                     >
-                      <svg className="variant-lobby__btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <svg className="h-[22px] w-[22px] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <path d="M7.5 4.8c0-1.1 1.2-1.8 2.2-1.2l10.6 7.2c.8.5.8 1.8 0 2.3L9.7 20.3c-1 .6-2.2-.1-2.2-1.2V4.8Z" />
                       </svg>
                       <span>Play</span>
@@ -1659,9 +1683,9 @@ export default function GameClient({
                     <button
                       type="button"
                       onClick={handleOpenCreateCustomRoom}
-                      className="variant-lobby__btn variant-lobby__btn--outline"
+                      className="flex h-[54px] w-full cursor-pointer items-center justify-center gap-[11px] rounded-full border-[1.5px] border-[#e9c670] bg-[linear-gradient(180deg,rgba(46,8,12,0.84)_0%,rgba(22,3,6,0.92)_100%)] text-[17px] font-bold tracking-[0.01em] text-[#f9d988] shadow-[inset_0_1px_0_rgba(255,226,152,0.16),0_8px_22px_rgba(0,0,0,0.36)] transition duration-[160ms] hover:-translate-y-[1px] hover:brightness-105 active:scale-[0.98] compact-phone:h-[50px] compact-phone:text-[15.5px]"
                     >
-                      <svg className="variant-lobby__btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <svg className="h-[22px] w-[22px] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <path d="M12 11a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Zm-6.2 1.2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm12.4 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM12 12.8c-3.1 0-5.6 1.7-5.6 3.9V18c0 .6.4 1 1 1h9.2c.6 0 1-.4 1-1v-1.3c0-2.2-2.5-3.9-5.6-3.9Zm-6.4 1.1c-2.1.2-3.6 1.4-3.6 3v1.1c0 .5.4 1 1 1h2.4c-.2-.4-.3-.9-.3-1.4v-1c0-.6.2-1.2.5-1.7Zm12.8 0c.3.5.5 1.1.5 1.7v1c0 .5-.1 1-.3 1.4H21c.6 0 1-.5 1-1v-1.1c0-1.6-1.5-2.8-3.6-3Z" />
                       </svg>
                       <span>Private Room</span>
@@ -1670,9 +1694,9 @@ export default function GameClient({
                     <button
                       type="button"
                       onClick={() => navigateReplace(withLaunchQuery("/tournaments"))}
-                      className="variant-lobby__btn variant-lobby__btn--outline"
+                      className="flex h-[54px] w-full cursor-pointer items-center justify-center gap-[11px] rounded-full border-[1.5px] border-[#e9c670] bg-[linear-gradient(180deg,rgba(46,8,12,0.84)_0%,rgba(22,3,6,0.92)_100%)] text-[17px] font-bold tracking-[0.01em] text-[#f9d988] shadow-[inset_0_1px_0_rgba(255,226,152,0.16),0_8px_22px_rgba(0,0,0,0.36)] transition duration-[160ms] hover:-translate-y-[1px] hover:brightness-105 active:scale-[0.98] compact-phone:h-[50px] compact-phone:text-[15.5px]"
                     >
-                      <svg className="variant-lobby__btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <svg className="h-[22px] w-[22px] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <path d="M6 3h12v2h3v3.5c0 2.5-1.8 4.6-4.2 5-.7 1.4-2 2.4-3.6 2.8V19h3.3v2H7.5v-2h3.3v-2.7c-1.6-.4-2.9-1.4-3.6-2.8C4.8 13.1 3 11 3 8.5V5h3V3Zm-1 4v1.5c0 1.4.9 2.5 2.1 2.9-.1-.6-.1-1.2-.1-1.9V7H5Zm14 0h-2v2.5c0 .7 0 1.3-.1 1.9 1.2-.4 2.1-1.5 2.1-2.9V7Z" />
                       </svg>
                       <span>Tournaments</span>
@@ -1686,7 +1710,7 @@ export default function GameClient({
               </div>
             </section>
           ) : (
-            <section className="table-screen">
+            <section className="relative min-h-screen w-full max-w-none">
               <GameplaySoundController
                 round={tableRound}
                 seats={displaySeats}
@@ -1738,7 +1762,7 @@ export default function GameClient({
                   stakeState={stakeControlState}
                 />
               ) : waitingForSeat ? null : (
-                <div className="table-screen__status pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:px-6 sm:pb-5">
+                <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:px-6 sm:pb-5">
                   <div className="w-full max-w-xl">
                     {shouldKickForLowBalance ? (
                       <StatusBanner
@@ -1791,7 +1815,7 @@ export default function GameClient({
   return (
     <div className={shellClassName}>
       <HomeIntroSound enabled={isPublicMenuView} />
-      <div className="app-shell__content">
+      <div className="h-[inherit] min-h-[inherit]">
         {pageContent}
       </div>
       <LeaveTableConfirmModal

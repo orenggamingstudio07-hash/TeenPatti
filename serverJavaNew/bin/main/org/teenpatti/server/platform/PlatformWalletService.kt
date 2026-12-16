@@ -85,8 +85,8 @@ internal class PlatformWalletService @Autowired constructor(
     fun enabled(): Boolean = env.platformEnabled
 
     /**
-     * Debits a player bet via Operations credit-transfer (triggers opType 2052):
-     * POST /api/v1/wallet/credit-transfer with bet = amount, win = 0, game_type = "spin" (or gamble), ttype = 1.
+     * Debits a player bet or dealer tip via Operations credit-transfer (triggers opType 2052):
+     * POST /api/v1/wallet/credit-transfer with bet = amount, win = 0, game_type = "bet" (or "tip"/"spin"/etc.), ttype = 1.
      */
     fun debit(
         player: PlatformPlayerRef,
@@ -94,7 +94,7 @@ internal class PlatformWalletService @Autowired constructor(
         operationKey: String,
         amount: Int,
         description: String,
-        gameType: OperationsGameType = OperationsGameType.SPIN,
+        gameType: OperationsGameType = OperationsGameType.BET,
     ) {
         if (skipsWallet(player, amount)) {
             return
@@ -164,7 +164,7 @@ internal class PlatformWalletService @Autowired constructor(
 
     /**
      * Credits a player win/feature payout via Operations credit-transfer (triggers opType 2052):
-     * POST /api/v1/wallet/credit-transfer with bet = 0, win = amount.
+     * POST /api/v1/wallet/credit-transfer with bet = 0, win = amount, game_type = "win" (or "bonus"/etc.), ttype = 1.
      * Supports late win settlement after session close using token OR (partner_code + user_id).
      */
     fun credit(
@@ -174,7 +174,7 @@ internal class PlatformWalletService @Autowired constructor(
         amount: Int,
         description: String,
         txnRefId: String? = null,
-        gameType: OperationsGameType = OperationsGameType.SPIN,
+        gameType: OperationsGameType = OperationsGameType.WIN,
     ) {
         if (skipsWallet(player, amount)) {
             return
@@ -221,7 +221,15 @@ internal class PlatformWalletService @Autowired constructor(
             transaction.updatedAt = clockProvider.nowIso()
             transactionRepository.save(transaction)
             try {
-                val response = postCreditTransferWithRetry(request)
+                val response =
+                    postCreditTransferWithTokenlessFallback(
+                        request = request,
+                        platformUserId = platformUserId,
+                        partnerCode = partnerCode,
+                        description = description,
+                        transaction = transaction,
+                        allowTokenlessFallback = true,
+                    )
                 transaction.responsePayload = response.toMutableMap().apply { putIfAbsent("posted", true) }
                 transaction.status = "succeeded"
                 transaction.updatedAt = clockProvider.nowIso()
@@ -235,7 +243,12 @@ internal class PlatformWalletService @Autowired constructor(
                 )
             } catch (error: Exception) {
                 transaction.status = "failed"
-                transaction.responsePayload = mutableMapOf("error" to (error.message ?: "Platform credit failed."))
+                transaction.responsePayload =
+                    mutableMapOf(
+                        "error" to (error.message ?: "Platform credit failed."),
+                        "errorCode" to ((error as? AppException)?.code ?: "platform_balance_failed"),
+                        "permanentFailure" to ((error as? AppException)?.code == "platform_operator_refusal"),
+                    )
                 transaction.updatedAt = clockProvider.nowIso()
                 transactionRepository.save(transaction)
                 GameEventLog.error(
@@ -318,7 +331,15 @@ internal class PlatformWalletService @Autowired constructor(
         transaction.updatedAt = clockProvider.nowIso()
         transactionRepository.save(transaction)
         try {
-            val response = postCreditTransferWithRetry(request)
+            val response =
+                postCreditTransferWithTokenlessFallback(
+                    request = request,
+                    platformUserId = platformUserId,
+                    partnerCode = partnerCode,
+                    description = description,
+                    transaction = transaction,
+                    allowTokenlessFallback = true,
+                )
             transaction.responsePayload = response.toMutableMap().apply { putIfAbsent("posted", true) }
             transaction.status = "applied"
             transaction.updatedAt = clockProvider.nowIso()
@@ -332,7 +353,12 @@ internal class PlatformWalletService @Autowired constructor(
             )
         } catch (error: Exception) {
             transaction.status = "failed"
-            transaction.responsePayload = mutableMapOf("error" to (error.message ?: "Platform refund failed."))
+            transaction.responsePayload =
+                mutableMapOf(
+                    "error" to (error.message ?: "Platform refund failed."),
+                    "errorCode" to ((error as? AppException)?.code ?: "platform_balance_failed"),
+                    "permanentFailure" to ((error as? AppException)?.code == "platform_operator_refusal"),
+                )
             transaction.updatedAt = clockProvider.nowIso()
             transactionRepository.save(transaction)
             GameEventLog.error(
@@ -400,14 +426,27 @@ internal class PlatformWalletService @Autowired constructor(
         transaction.updatedAt = clockProvider.nowIso()
         transactionRepository.save(transaction)
         try {
-            val response = postCreditTransferWithRetry(request)
+            val response =
+                postCreditTransferWithTokenlessFallback(
+                    request = request,
+                    platformUserId = platformUserId,
+                    partnerCode = partnerCode,
+                    description = description,
+                    transaction = transaction,
+                    allowTokenlessFallback = allowsTokenlessFallback,
+                )
             transaction.responsePayload = response.toMutableMap().apply { putIfAbsent("posted", true) }
             transaction.status = if (txnType == "credit") "applied" else "succeeded"
             transaction.updatedAt = clockProvider.nowIso()
             transactionRepository.save(transaction)
         } catch (error: Exception) {
             transaction.status = "failed"
-            transaction.responsePayload = mutableMapOf("error" to (error.message ?: "Platform transfer failed."))
+            transaction.responsePayload =
+                mutableMapOf(
+                    "error" to (error.message ?: "Platform transfer failed."),
+                    "errorCode" to ((error as? AppException)?.code ?: "platform_balance_failed"),
+                    "permanentFailure" to ((error as? AppException)?.code == "platform_operator_refusal"),
+                )
             transaction.updatedAt = clockProvider.nowIso()
             transactionRepository.save(transaction)
             throw error
@@ -503,6 +542,160 @@ internal class PlatformWalletService @Autowired constructor(
         transaction.createdAt = now
         transaction.updatedAt = now
         return transactionRepository.save(transaction)
+    }
+
+    /**
+     * Retries pending or transiently failed credit/refund transactions stored in MongoDB using
+     * their exact original idempotent tranid. Safe to invoke periodically from a background worker.
+     */
+    fun retryPendingCredits(limit: Int = 25): Int {
+        if (!env.platformEnabled) {
+            return 0
+        }
+        val pending = transactionRepository.listPendingCredits(limit.coerceIn(1, 100))
+        var recovered = 0
+        for (transaction in pending) {
+            if (transaction.txnType != "credit" || transaction.status == "applied") {
+                continue
+            }
+            if (transaction.status == "succeeded") {
+                transaction.status = "applied"
+                transaction.updatedAt = clockProvider.nowIso()
+                transactionRepository.save(transaction)
+                recovered += 1
+                continue
+            }
+            if (transaction.responsePayload["permanentFailure"] == true) {
+                continue
+            }
+            val payload = transaction.requestPayload
+            val partnerCode =
+                (payload["partner_code"] as? String)?.trim()?.takeIf { it.isNotBlank() }?.uppercase()
+                    ?: transaction.platformOperatorId.trim().takeIf { it.isNotBlank() }?.uppercase()
+                    ?: env.operationsDefaultPartnerCode.trim().takeIf { it.isNotBlank() }?.uppercase()
+                    ?: continue
+            val platformUserId = transaction.platformUserId.trim()
+            val storedToken = (payload["token"] as? String)?.trim()?.takeIf { it.isNotBlank() }
+            if (storedToken == null && platformUserId.isBlank()) {
+                continue
+            }
+            val gid =
+                (payload["gid"] as? Number)?.toInt()?.takeIf { it > 0 }
+                    ?: env.platformGameId.takeIf { it > 0 }
+                    ?: continue
+            val gameTypeCode = (payload["game_type"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: OperationsGameType.WIN.code
+            val ttype = (payload["ttype"] as? Number)?.toInt() ?: if (gameTypeCode == OperationsGameType.REFUND.code) 2 else 1
+            val bet = (payload["bet"] as? Number)?.toInt() ?: if (gameTypeCode == OperationsGameType.REFUND.code) transaction.amount else 0
+            val win = (payload["win"] as? Number)?.toInt() ?: if (gameTypeCode == OperationsGameType.REFUND.code) 0 else transaction.amount
+            if (bet <= 0 && win <= 0) {
+                continue
+            }
+            val description = transaction.description() ?: "Teen Patti payout credit retry."
+            val request =
+                OperationsCreditTransferRequest(
+                    token = storedToken,
+                    partner_code = partnerCode,
+                    user_id = if (storedToken == null) platformUserId else null,
+                    gid = gid,
+                    bet = bet.coerceAtLeast(0),
+                    win = win.coerceAtLeast(0),
+                    game_type = gameTypeCode,
+                    tranid = transaction.txnId,
+                    ttype = ttype,
+                    roundid = transaction.roundId,
+                )
+            try {
+                val response =
+                    postCreditTransferWithTokenlessFallback(
+                        request = request,
+                        platformUserId = platformUserId,
+                        partnerCode = partnerCode,
+                        description = description,
+                        transaction = transaction,
+                        allowTokenlessFallback = true,
+                    )
+                transaction.responsePayload = response.toMutableMap().apply { putIfAbsent("posted", true) }
+                transaction.status = "applied"
+                transaction.updatedAt = clockProvider.nowIso()
+                transactionRepository.save(transaction)
+                recovered += 1
+                GameEventLog.info(
+                    "wallet_pending_credit_recovered",
+                    "playerId" to transaction.playerId,
+                    "roundId" to transaction.roundId,
+                    "transactionId" to transaction.txnId,
+                    "amount" to transaction.amount,
+                )
+            } catch (error: Exception) {
+                val appCode = (error as? AppException)?.code ?: "platform_balance_failed"
+                val previousRetries = (transaction.responsePayload["retryCount"] as? Number)?.toInt() ?: 0
+                transaction.status = "failed"
+                transaction.responsePayload =
+                    mutableMapOf(
+                        "error" to (error.message ?: "Platform pending credit retry failed."),
+                        "errorCode" to appCode,
+                        "permanentFailure" to (appCode == "platform_operator_refusal"),
+                        "retryCount" to (previousRetries + 1),
+                    )
+                transaction.updatedAt = clockProvider.nowIso()
+                transactionRepository.save(transaction)
+                GameEventLog.error(
+                    "wallet_pending_credit_retry_failed",
+                    error,
+                    "playerId" to transaction.playerId,
+                    "roundId" to transaction.roundId,
+                    "transactionId" to transaction.txnId,
+                    "amount" to transaction.amount,
+                    "retryCount" to (previousRetries + 1),
+                )
+            }
+        }
+        return recovered
+    }
+
+    private fun postCreditTransferWithTokenlessFallback(
+        request: OperationsCreditTransferRequest,
+        platformUserId: String,
+        partnerCode: String,
+        description: String,
+        transaction: WalletTransaction,
+        allowTokenlessFallback: Boolean,
+    ): Map<String, Any?> {
+        return try {
+            postCreditTransferWithRetry(request)
+        } catch (error: AppException) {
+            if (!allowTokenlessFallback ||
+                error.code != "platform_session_expired" ||
+                request.token.isNullOrBlank() ||
+                platformUserId.isBlank()
+            ) {
+                throw error
+            }
+            val fallbackRequest =
+                OperationsCreditTransferRequest(
+                    token = null,
+                    partner_code = partnerCode,
+                    user_id = platformUserId,
+                    gid = request.gid,
+                    bet = request.bet,
+                    win = request.win,
+                    game_type = request.game_type,
+                    tranid = request.tranid,
+                    ttype = request.ttype,
+                    roundid = request.roundid,
+                )
+            GameEventLog.info(
+                "wallet_credit_tokenless_fallback",
+                "playerId" to transaction.playerId,
+                "roundId" to request.roundid,
+                "transactionId" to request.tranid,
+                "reason" to (error.message ?: error.code),
+            )
+            transaction.requestPayload = transferRequestToPayload(fallbackRequest, description)
+            transaction.updatedAt = clockProvider.nowIso()
+            transactionRepository.save(transaction)
+            postCreditTransferWithRetry(fallbackRequest)
+        }
     }
 
     /**

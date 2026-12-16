@@ -361,11 +361,11 @@ export default function PlatformTransactionHistoryScreen({ initialTab = "rounds"
       : "No completed rounds have been recorded for this platform session yet.";
 
   return (
-    <main className="casino-page casino-page-menu min-h-screen overflow-hidden bg-[linear-gradient(180deg,#2a070c,#140306_55%,#0a0204_100%)]">
+    <main className="relative h-dvh min-h-screen w-full overflow-hidden bg-[linear-gradient(180deg,#2a070c,#140306_55%,#0a0204_100%)] p-0">
       <div className="relative flex min-h-screen overflow-hidden">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_55%_at_50%_-10%,#8b1520_0%,transparent_58%),linear-gradient(180deg,rgba(42,7,12,0.2),rgba(10,2,4,0.72)_70%)]" aria-hidden="true" />
 
-        <div ref={scrollContainerRef} className="app-frame app-frame-surface relative h-dvh overflow-y-auto">
+        <div ref={scrollContainerRef} className="relative h-dvh w-full max-w-full overflow-y-auto">
           <section className="relative z-[1] px-[14px] pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))]">
             <div className="mb-3 flex items-center justify-between gap-3">
               <button

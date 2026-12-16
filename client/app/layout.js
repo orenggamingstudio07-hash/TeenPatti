@@ -1,4 +1,4 @@
-import { Manrope, Syne } from "next/font/google";
+import { Cinzel, Manrope } from "next/font/google";
 import ButtonClickSound from "./components/ButtonClickSound";
 import "./globals.css";
 
@@ -8,9 +8,10 @@ const manrope = Manrope({
   display: "swap",
 });
 
-const syne = Syne({
+const cinzel = Cinzel({
   subsets: ["latin"],
-  variable: "--font-syne",
+  weight: ["600", "700", "800"],
+  variable: "--font-cinzel",
   display: "swap",
 });
 
@@ -27,7 +28,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${manrope.variable} ${syne.variable}`}>
+    <html lang="en" className={`${manrope.variable} ${cinzel.variable}`}>
       <body className="antialiased">
         <ButtonClickSound />
         {children}

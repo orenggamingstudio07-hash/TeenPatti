@@ -5,10 +5,55 @@ import {
   resolveTokenCell,
   tokenProgressLabel,
 } from "../utils/ludoBoard";
-import "../styles/admin-ludo-board.css";
 
 const COLORS = ["red", "green", "yellow", "blue"];
 const FINISHED_PROGRESS = 56;
+
+const NEST_CLASSES = {
+  red: "left-0 top-0 bg-[#e53935]",
+  green: "right-0 top-0 bg-[#43a047]",
+  yellow: "right-0 bottom-0 bg-[#fbc02d]",
+  blue: "left-0 bottom-0 bg-[#1e88e5]",
+};
+
+const SLOT_BG_CLASSES = {
+  red: "bg-[#e53935]",
+  green: "bg-[#43a047]",
+  yellow: "bg-[#fbc02d]",
+  blue: "bg-[#1e88e5]",
+};
+
+const HOUSE_SLOT_POSITIONS = [
+  "left-[35%] top-[35%]",
+  "left-[65%] top-[35%]",
+  "left-[35%] top-[65%]",
+  "left-[65%] top-[65%]",
+];
+
+const LANE_CELL_CLASSES = {
+  red: "bg-[#e53935] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.22)]",
+  green: "bg-[#43a047] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.22)]",
+  yellow: "bg-[#fbc02d] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.22)]",
+  blue: "bg-[#1e88e5] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.22)]",
+};
+
+const ARROW_ROTATE_CLASSES = {
+  red: "rotate-90",
+  green: "rotate-180",
+  yellow: "-rotate-90",
+  blue: "",
+};
+
+const STACK_POSITION_CLASSES = {
+  2: ["left-[32%]", "left-[68%]"],
+  3: ["left-[28%] top-[40%]", "left-1/2 top-[62%]", "left-[72%] top-[40%]"],
+  4: [
+    "left-[30%] top-[32%]",
+    "left-[70%] top-[32%]",
+    "left-[30%] top-[70%]",
+    "left-[70%] top-[70%]",
+  ],
+};
 
 const HOME_FINISH_ZONE = {
   red: { left: 44.5, top: 50 },
@@ -153,7 +198,11 @@ function buildBoardTokenState(players) {
 
 function StarIcon() {
   return (
-    <svg className="cell-star" viewBox="0 0 24 24" aria-hidden="true">
+    <svg
+      className="pointer-events-none absolute left-1/2 top-1/2 z-[1] h-[62%] w-[62%] -translate-x-1/2 -translate-y-1/2"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
       <path
         fill="none"
         stroke="#424242"
@@ -167,7 +216,11 @@ function StarIcon() {
 
 function ArrowIcon({ color }) {
   return (
-    <svg className={`cell-arrow arrow-${color}`} viewBox="0 0 24 24" aria-hidden="true">
+    <svg
+      className={`pointer-events-none absolute left-1/2 top-1/2 z-[1] h-[58%] w-[58%] -translate-x-1/2 -translate-y-1/2 ${ARROW_ROTATE_CLASSES[color] || ""}`}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
       <path fill={colorHex(color)} d="M12.75 20h-1.5v-9.5H8L12 4l4.001 6.5H12.75z" />
     </svg>
   );
@@ -175,7 +228,11 @@ function ArrowIcon({ color }) {
 
 function CenterDiamond() {
   return (
-    <svg className="board-center-diamond" viewBox="0 0 30 30" aria-hidden="true">
+    <svg
+      className="pointer-events-none absolute left-[40%] top-[40%] z-[3] h-[20%] w-[20%]"
+      viewBox="0 0 30 30"
+      aria-hidden="true"
+    >
       <polygon points="15,15 0,0 30,0" fill="#43a047" />
       <polygon points="15,15 30,0 30,30" fill="#fbc02d" />
       <polygon points="15,15 30,30 0,30" fill="#1e88e5" />
@@ -184,18 +241,30 @@ function CenterDiamond() {
   );
 }
 
-function TokenMarker({ token, stackIndex = 0, stackCount = 1 }) {
-  const stackClass =
-    stackCount > 1 ? `stack-${Math.min(stackCount, 4)} stack-i-${stackIndex}` : "";
+function TokenMarker({ token, stackIndex = 0, stackCount = 1, inHouse = false, inFinish = false }) {
+  const stackPositions = STACK_POSITION_CLASSES[Math.min(stackCount, 4)];
+  const posClass =
+    stackCount > 1 && stackPositions?.[stackIndex]
+      ? stackPositions[stackIndex]
+      : "left-1/2 top-1/2";
 
   return (
     <span
-      className={`token-marker ${stackClass}`.trim()}
-      style={{ "--token-opacity": token.isAbandoned ? 0.55 : 1 }}
+      className={`pointer-events-none absolute z-[8] grid -translate-x-1/2 -translate-y-1/2 place-items-center ${
+        inHouse ? "h-[160%] w-[160%]" : "h-[140%] w-[140%]"
+      } ${posClass}`}
+      style={{ opacity: token.isAbandoned ? 0.55 : 1 }}
       title={`${token.playerName} · T${token.tokenIndex + 1} · ${tokenProgressLabel(token.progress)}`}
     >
-      <TokenPin color={token.color} className="token-pin" />
-      <span className="token-index-badge">{token.tokenIndex + 1}</span>
+      <TokenPin
+        color={token.color}
+        className={`block h-auto aspect-[100/125] -translate-y-[8%] drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)] ${
+          inFinish ? "w-[70%]" : "w-[calc(100%/15*0.92)]"
+        }`}
+      />
+      <span className="absolute left-1/2 top-[34%] z-[9] min-w-[1.1em] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgba(18,18,18,0.82)] px-[0.18em] text-center text-[clamp(7px,2cqw,10px)] font-extrabold leading-[1.2] text-white">
+        {token.tokenIndex + 1}
+      </span>
     </span>
   );
 }
@@ -209,72 +278,81 @@ export function AdminLudoBoard({ players }) {
   const finishSlotByColor = { red: 0, green: 0, yellow: 0, blue: 0 };
 
   return (
-    <div className="admin-ludo-preview">
-      <div className="ludo-board-frame">
-        <div className="ludo-board-surface" aria-label="Final Ludo board">
-          {COLORS.map((color) => (
-            <div key={color} className={`board-nest nest-${color}`}>
-              <div className="board-nest-pad">
-                {Array.from({ length: 4 }, (_, slotIndex) => {
-                  const token = yardTokenMap[color][slotIndex];
-                  return (
-                    <div key={slotIndex} className={`house-slot house-slot-${slotIndex}`}>
-                      {token ? <TokenMarker token={token} /> : null}
-                    </div>
-                  );
-                })}
-              </div>
+    <div className="mx-auto aspect-square w-full max-w-[22rem]">
+      <div
+        className="relative aspect-square h-full w-full overflow-hidden rounded-[10px] bg-white shadow-[0_0_0_2px_#424242,0_8px_20px_rgba(0,0,0,0.18)]"
+        aria-label="Final Ludo board"
+      >
+        {COLORS.map((color) => (
+          <div
+            key={color}
+            className={`pointer-events-none absolute z-[2] h-[40%] w-[40%] ${NEST_CLASSES[color]}`}
+          >
+            <div className="absolute inset-[12%] rounded-[4px] bg-white">
+              {Array.from({ length: 4 }, (_, slotIndex) => {
+                const token = yardTokenMap[color][slotIndex];
+                return (
+                  <div
+                    key={slotIndex}
+                    className={`absolute h-[18%] w-[18%] -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)] ${SLOT_BG_CLASSES[color]} ${HOUSE_SLOT_POSITIONS[slotIndex]}`}
+                  >
+                    {token ? <TokenMarker token={token} inHouse /> : null}
+                  </div>
+                );
+              })}
             </div>
-          ))}
-
-          <CenterDiamond />
-
-          <div className="board-grid">
-            {Array.from({ length: 15 * 15 }, (_, index) => {
-              const row = Math.floor(index / 15);
-              const col = index % 15;
-              const meta = getCellMeta(row, col);
-              const tokens = boardEntries.get(meta.key) || [];
-              const classNames = ["board-cell"];
-
-              if (meta.isCenter) classNames.push("is-center");
-              if (meta.isPath && !meta.homeLane && !meta.startColor) classNames.push("is-path");
-              if (meta.homeLane) classNames.push(`lane-${meta.homeLane}`);
-              if (meta.startColor) classNames.push(`is-start-${meta.startColor}`);
-
-              return (
-                <div key={meta.key} className={classNames.join(" ")}>
-                  {meta.isStar ? <StarIcon /> : null}
-                  {meta.arrowColor ? <ArrowIcon color={meta.arrowColor} /> : null}
-                  {tokens.map((token, stackIndex) => (
-                    <TokenMarker
-                      key={token.id}
-                      token={token}
-                      stackIndex={stackIndex}
-                      stackCount={tokens.length}
-                    />
-                  ))}
-                </div>
-              );
-            })}
           </div>
+        ))}
 
-          {finishTokens.map((token) => {
-            const finishCount = finishCountByColor[token.color] || 1;
-            const finishSlot = finishSlotByColor[token.color] || 0;
-            finishSlotByColor[token.color] = finishSlot + 1;
-            const position = getHomeFinishCenterPercent(token.color, finishSlot, finishCount);
+        <CenterDiamond />
+
+        <div className="absolute inset-0 z-[4] grid grid-cols-15 grid-rows-15">
+          {Array.from({ length: 15 * 15 }, (_, index) => {
+            const row = Math.floor(index / 15);
+            const col = index % 15;
+            const meta = getCellMeta(row, col);
+            const tokens = boardEntries.get(meta.key) || [];
+            const cellClasses = ["relative box-border min-h-0 min-w-0"];
+
+            if (meta.isCenter) cellClasses.push("bg-transparent");
+            if (meta.isPath && !meta.homeLane && !meta.startColor) {
+              cellClasses.push("bg-white shadow-[inset_0_0_0_1px_rgba(66,66,66,0.45)]");
+            }
+            if (meta.homeLane) cellClasses.push(LANE_CELL_CLASSES[meta.homeLane] || "");
+            if (meta.startColor) cellClasses.push(LANE_CELL_CLASSES[meta.startColor] || "");
+
             return (
-              <span
-                key={`finish-${token.id}`}
-                className="board-finish-token-slot"
-                style={{ left: `${position.left}%`, top: `${position.top}%` }}
-              >
-                <TokenMarker token={token} />
-              </span>
+              <div key={meta.key} className={cellClasses.join(" ")}>
+                {meta.isStar ? <StarIcon /> : null}
+                {meta.arrowColor ? <ArrowIcon color={meta.arrowColor} /> : null}
+                {tokens.map((token, stackIndex) => (
+                  <TokenMarker
+                    key={token.id}
+                    token={token}
+                    stackIndex={stackIndex}
+                    stackCount={tokens.length}
+                  />
+                ))}
+              </div>
             );
           })}
         </div>
+
+        {finishTokens.map((token) => {
+          const finishCount = finishCountByColor[token.color] || 1;
+          const finishSlot = finishSlotByColor[token.color] || 0;
+          finishSlotByColor[token.color] = finishSlot + 1;
+          const position = getHomeFinishCenterPercent(token.color, finishSlot, finishCount);
+          return (
+            <span
+              key={`finish-${token.id}`}
+              className="pointer-events-none absolute z-[9] h-[calc(100%/15)] w-[calc(100%/15)] -translate-x-1/2 -translate-y-1/2"
+              style={{ left: `${position.left}%`, top: `${position.top}%` }}
+            >
+              <TokenMarker token={token} inFinish />
+            </span>
+          );
+        })}
       </div>
     </div>
   );

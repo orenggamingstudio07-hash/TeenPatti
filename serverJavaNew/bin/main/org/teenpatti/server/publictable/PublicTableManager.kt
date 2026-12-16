@@ -13,6 +13,7 @@ import org.teenpatti.server.game.*
 import org.teenpatti.server.infrastructure.persistence.PublicSessionRepository
 import org.teenpatti.server.infrastructure.persistence.RoundHistoryRepository
 import org.teenpatti.server.infrastructure.persistence.TableAggregateRepository
+import org.teenpatti.server.platform.OperationsGameType
 import org.teenpatti.server.platform.PlatformPlayerRef
 import org.teenpatti.server.platform.PlatformSession
 import org.teenpatti.server.platform.PlatformWalletService
@@ -264,7 +265,7 @@ internal class PublicTableManager(
             }
             throw error
         }
-        creditWinnerIfNeeded(table)
+        creditWinnerSafely(table, "action:$actionType")
         return serializeForPlayer(sessionId, playerToken)
     }
 
@@ -303,7 +304,7 @@ internal class PublicTableManager(
                 val activeSeat = round.seats[round.activePlayerIndex]
                 if (activeSeat.id == sessionId && round.status == "active" && !activeSeat.packed) {
                     table.service.performAction(sessionId, "pack", emptyMap())
-                    creditWinnerIfNeeded(table)
+                    creditWinnerSafely(table, "player_leave_pack")
                 } else {
                     table.service.persistSnapshot()
                 }
@@ -718,6 +719,9 @@ internal class PublicTableManager(
 
     private fun handleTableEvent(tableId: String, eventType: String) {
         val table = tables[tableId] ?: return
+        if (eventType == "round_complete" || eventType == "dealer_tip_timeout" || eventType == "dealer_tip") {
+            creditWinnerSafely(table, eventType)
+        }
         if (eventType == "round_complete") {
             for (playerId in seating(table).seatedPlayerIds) {
                 val session = loadSession(playerId)
@@ -741,6 +745,7 @@ internal class PublicTableManager(
             if (winnerSession == null || !winnerSession.connected || winnerSession.status == "left") {
                 table.service.performAction(round.dealerTipState!!.winnerId, "dealer_tip", mapOf("amount" to 0))
                 round = table.service.state.round
+                creditWinnerSafely(table, "dealer_tip_auto_skip")
             }
             if (round != null && round.dealerTipState?.pending == true) {
                 table.nextRoundTask =
@@ -752,6 +757,9 @@ internal class PublicTableManager(
                     }
                 return
             }
+        }
+        if (round != null && round.status == "complete") {
+            creditWinnerSafely(table, "pre_next_round")
         }
         table.nextRoundTask?.cancel()
         table.nextRoundTask = null
@@ -977,8 +985,27 @@ internal class PublicTableManager(
             operationKey,
             amount,
             TeenPattiWalletStatement.description(amount, "debited", actionType, roundId, table.tableId),
+            if (actionType == "dealer_tip") OperationsGameType.TIP else OperationsGameType.BET,
         )
         return DebitedActionRef(roundId, operationKey, amount)
+    }
+
+    private fun creditWinnerSafely(table: ManagedPublicTable, trigger: String) {
+        try {
+            creditWinnerIfNeeded(table)
+        } catch (error: Exception) {
+            val round = table.service.state.round
+            GameEventLog.error(
+                "wallet_round_credit_deferred",
+                error,
+                "trigger" to trigger,
+                "variantId" to config.variant.id,
+                "lobbyId" to table.tableId,
+                "roundId" to round?.id,
+                "winnerId" to round?.result?.winnerId,
+                "amount" to round?.result?.payout,
+            )
+        }
     }
 
     private fun creditWinnerIfNeeded(table: ManagedPublicTable) {

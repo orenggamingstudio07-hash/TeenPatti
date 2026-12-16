@@ -116,6 +116,8 @@ internal class SideShowRequest {
 internal class SideShowSeatReveal {
     var playerId: String = ""
     var playerName: String = ""
+    var avatar: String = ""
+    var handLabel: String = ""
     var cards: MutableList<Card> = mutableListOf()
     var flipperCard: Card? = null
 }
@@ -129,6 +131,7 @@ internal class SideShowResult {
     var winnerId: String = ""
     var status: String = ""
     var resolvedAt: String? = null
+    var showdownEndsAt: String? = null
     var visibleToPlayerIds: MutableList<String> = mutableListOf()
     var reveals: MutableList<SideShowSeatReveal> = mutableListOf()
 }

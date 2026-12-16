@@ -51,7 +51,7 @@ function ActionButton({ label, onClick, disabled, busy = false, tone = "primary"
       type="button"
       aria-busy={busy}
       className={[
-        "table-controls__button relative inline-flex h-[40px] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[12px] border px-1 text-[9px] font-black uppercase tracking-[0.03em] whitespace-nowrap transition sm:h-[52px] sm:rounded-[14px] sm:px-1.5 sm:text-[10px] sm:tracking-[0.06em]",
+        "relative inline-flex h-[40px] min-h-[40px] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[12px] border px-1 text-[9px] font-black uppercase tracking-[0.03em] whitespace-nowrap transition sm:h-[52px] sm:rounded-[14px] sm:px-1.5 sm:text-[10px] sm:tracking-[0.06em]",
         toneClasses[tone] || toneClasses.primary,
         className,
         busy
@@ -81,7 +81,7 @@ function StakeDisplay({ amount, compact = false }) {
   return (
     <div
       className={[
-        "table-controls__stake-display flex items-center justify-center gap-2 rounded-full border border-[#efd89a]/45 bg-[linear-gradient(180deg,rgba(62,47,24,0.96),rgba(28,22,16,0.98))] shadow-[inset_0_1px_0_rgba(255,243,214,0.16),0_16px_24px_rgba(0,0,0,0.34)]",
+        "flex items-center justify-center gap-2 rounded-full border border-[#efd89a]/45 bg-[linear-gradient(180deg,rgba(62,47,24,0.96),rgba(28,22,16,0.98))] shadow-[inset_0_1px_0_rgba(255,243,214,0.16),0_16px_24px_rgba(0,0,0,0.34)]",
         compact
           ? "h-[30px] min-w-[72px] px-2 sm:min-w-[84px]"
           : "h-[42px] min-w-[160px] px-4 sm:min-w-[174px]"
@@ -112,7 +112,7 @@ function StepButton({ symbol, onClick, disabled, busy = false, compact = false }
   return (
     <button
       className={[
-        "table-controls__step relative flex items-center justify-center rounded-full border p-0 font-black shadow-[0_14px_22px_rgba(0,0,0,0.3)] transition",
+        "relative flex items-center justify-center rounded-full border p-0 font-black shadow-[0_14px_22px_rgba(0,0,0,0.3)] transition",
         compact ? "h-[24px] w-[24px]" : "h-[40px] w-[40px]",
         busy
           ? "cursor-wait border-[#d9bd7e]/45 bg-[linear-gradient(180deg,rgba(70,60,45,0.98),rgba(30,27,23,1))] text-[#f6e3ab]"
@@ -139,7 +139,7 @@ function RaiseStakeButton({ label, amount, selected, onClick, disabled, busy }) 
       onClick={onClick}
       disabled={disabled || busy}
       className={[
-        "table-controls__raise-option relative flex min-w-0 flex-1 items-center justify-center gap-1 rounded-[10px] border px-1.5 py-1 transition sm:gap-1.5 sm:px-2 sm:py-1.5",
+        "relative flex min-w-0 flex-1 items-center justify-center gap-1 rounded-[10px] border px-1.5 py-1 transition sm:gap-1.5 sm:px-2 sm:py-1.5",
         selected
           ? "border-[#ffe888]/65 bg-[linear-gradient(180deg,rgba(72,48,10,0.98),rgba(36,20,4,0.98))] text-[#fff4d0]"
           : "border-[#f0ddb3]/16 bg-[linear-gradient(180deg,rgba(16,30,32,0.94),rgba(8,14,16,0.98))] text-[#d8c89a]",
@@ -340,7 +340,7 @@ export default function TableControls({
   }
 
   return (
-    <section className="table-controls pointer-events-none fixed bottom-0 left-1/2 z-50 flex w-full max-w-none -translate-x-1/2 flex-col items-center px-2 pb-[calc(env(safe-area-inset-bottom)+10px)] sm:px-4 sm:pb-4">
+    <section className="pointer-events-none fixed bottom-0 left-1/2 z-50 flex w-full max-w-none -translate-x-1/2 flex-col items-center px-2 pb-[calc(env(safe-area-inset-bottom)+10px)] sm:px-4 sm:pb-4">
       <div className="flex w-full flex-col items-center gap-1.5 sm:gap-2">
         {canSee ? (
           <div className="pointer-events-auto flex w-full justify-end">
@@ -355,7 +355,7 @@ export default function TableControls({
           </div>
         ) : null}
 
-        <div className="pointer-events-auto grid w-full grid-cols-4 gap-1.5 rounded-[18px] border border-[#f2ddb3]/14 bg-[linear-gradient(180deg,rgba(8,12,18,0.78),rgba(4,8,12,0.9))] px-1.5 py-1.5 shadow-[0_18px_30px_rgba(0,0,0,0.38)] backdrop-blur-md sm:gap-2 sm:px-2 sm:py-2">
+        <div className="pointer-events-auto grid w-full grid-cols-4 gap-1.5 rounded-[18px] border border-white/12 bg-black/95 px-1.5 py-1.5 shadow-[0_18px_30px_rgba(0,0,0,0.55)] backdrop-blur-md sm:gap-2 sm:px-2 sm:py-2">
           <ActionButton
             label="Pack"
             tone="pack"

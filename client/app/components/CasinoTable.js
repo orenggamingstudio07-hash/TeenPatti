@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { formatCurrencyAmount, formatLocalizedNumber } from "../lib/platformLaunch";
 import PlayingCard from "./PlayingCard";
 import Seat from "./Seat";
+import SideShowShowdown from "./SideShowShowdown";
 import TableCelebration from "./TableCelebration";
 
 const FALLBACK_DEALING_WINDOW_MS = 1800;
@@ -19,6 +20,7 @@ function HiddenDealCard({ className = "" }) {
         card={{ id: "deal-card-back", hidden: true }}
         revealed={false}
         compact
+        sizeVariant="deck"
       />
     </div>
   );
@@ -69,7 +71,7 @@ function ActionPillButton({ children, tone = "dark", disabled, onClick, compact 
   return (
     <button
       type="button"
-      className={`casino-table-scene__action-pill border font-black uppercase transition ${sizeClass} ${toneClass} ${
+      className={`border font-black uppercase transition ${sizeClass} ${toneClass} ${
         disabled ? "cursor-not-allowed opacity-45" : "cursor-pointer active:translate-y-[1px]"
       }`}
       disabled={disabled}
@@ -87,10 +89,10 @@ function TopHudButton({ children, label, onClick, active }) {
       aria-label={label}
       aria-pressed={active}
       onClick={onClick}
-      className={`flex h-9 w-9 items-center justify-center rounded-[12px] transition active:translate-y-[1px] sm:h-[48px] sm:w-[48px] sm:rounded-[14px] ${
+      className={`flex h-9 w-9 items-center justify-center rounded-[12px] border border-white/15 bg-black shadow-[0_8px_18px_rgba(0,0,0,0.65)] transition active:translate-y-[1px] sm:h-[46px] sm:w-[46px] sm:rounded-[14px] ${
         active
-          ? "opacity-100"
-          : "opacity-90"
+          ? "border-[#ffe888]/55 opacity-100"
+          : "opacity-95 hover:border-white/30"
       }`}
     >
       {children}
@@ -107,7 +109,7 @@ function SettingsPanel({
   }
 
   return (
-    <div className="absolute left-0 top-[calc(100%+10px)] z-[44] w-[12.5rem] rounded-[18px] border border-[#ffffff14] bg-[linear-gradient(180deg,rgba(5,41,45,0.96),rgba(4,20,23,0.98))] p-2 shadow-[0_20px_38px_rgba(0,0,0,0.42)] backdrop-blur-md">
+    <div className="absolute left-0 top-[calc(100%+10px)] z-[44] w-[12.5rem] rounded-[18px] border border-white/15 bg-black/95 p-2 shadow-[0_20px_38px_rgba(0,0,0,0.55)] backdrop-blur-md">
       <button
         type="button"
         className="flex w-full items-center justify-between rounded-[12px] px-3 py-2 text-left text-[12px] font-black uppercase tracking-[0.1em] text-white/88 transition hover:bg-white/6"
@@ -126,7 +128,7 @@ function SharedJokersTray({ sharedJokers = [] }) {
   }
 
   return (
-    <div className="shared-jokers-tray absolute left-1/2 top-[18%] z-[30] flex -translate-x-1/2 flex-col items-center gap-1 rounded-[10px] border border-[#ffffff14] bg-[linear-gradient(180deg,rgba(7,49,54,0.92),rgba(4,23,27,0.96))] px-2 py-1.5 shadow-[0_10px_18px_rgba(0,0,0,0.28)] backdrop-blur-md">
+    <div className="absolute left-1/2 top-[18%] z-[30] flex -translate-x-1/2 flex-col items-center gap-1 rounded-[10px] border border-[#ffffff14] bg-[linear-gradient(180deg,rgba(7,49,54,0.92),rgba(4,23,27,0.96))] px-2 py-1.5 shadow-[0_10px_18px_rgba(0,0,0,0.28)] backdrop-blur-md desktop-landscape:top-[51%]">
       <span className="text-[6px] font-black uppercase tracking-[0.14em] text-white/72">
         Shared Jokers
       </span>
@@ -137,8 +139,8 @@ function SharedJokersTray({ sharedJokers = [] }) {
             card={card}
             revealed={!card.hidden}
             compact
+            sizeVariant="joker"
             centerSuitOnly
-            className="shared-jokers-tray__card"
           />
         ))}
       </div>
@@ -148,8 +150,8 @@ function SharedJokersTray({ sharedJokers = [] }) {
 
 function InfoBadge({ label, value, align = "left", tone = "default" }) {
   const toneClass = tone === "red"
-    ? "border-[#e8b53c]/35 bg-[linear-gradient(180deg,rgba(140,22,28,0.94),rgba(72,8,14,0.98))]"
-    : "border-[#ffffff14] bg-[linear-gradient(180deg,rgba(6,44,48,0.84),rgba(4,22,26,0.94))]";
+    ? "border-[#e8b53c]/35 bg-black"
+    : "border-white/15 bg-black";
 
   return (
     <div className={`rounded-[12px] border px-2.5 py-1 shadow-[0_12px_22px_rgba(0,0,0,0.28)] backdrop-blur-sm sm:rounded-[16px] sm:px-3 sm:py-2 sm:shadow-[0_16px_28px_rgba(0,0,0,0.3)] ${toneClass} ${align === "right" ? "text-right" : ""}`}>
@@ -166,8 +168,8 @@ function InfoBadge({ label, value, align = "left", tone = "default" }) {
 function ChipBalanceDisplay({ chipBalance, currency = "INR", lang = "en" }) {
   return (
     <div className="relative flex h-[32px] min-w-[78px] items-center pl-[10px] pr-[5px] sm:h-[40px] sm:min-w-[114px] sm:pl-[14px] sm:pr-[8px]">
-      <div className="absolute inset-y-[3px] left-[10px] right-0 rounded-full border border-white/12 bg-[linear-gradient(180deg,rgba(60,60,60,0.96),rgba(38,38,38,0.98))] shadow-[0_10px_18px_rgba(0,0,0,0.26)] sm:inset-y-[4px] sm:left-[14px] sm:shadow-[0_12px_22px_rgba(0,0,0,0.28)]" />
-      <div className="relative z-[1] mr-[-4px] flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full bg-[radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.18),rgba(255,255,255,0.02))] shadow-[0_8px_14px_rgba(0,0,0,0.28)] sm:mr-[-5px] sm:h-[32px] sm:w-[32px]">
+      <div className="absolute inset-y-[3px] left-[10px] right-0 rounded-full border border-white/15 bg-black shadow-[0_10px_18px_rgba(0,0,0,0.45)] sm:inset-y-[4px] sm:left-[14px] sm:shadow-[0_12px_22px_rgba(0,0,0,0.5)]" />
+      <div className="relative z-[1] mr-[-4px] flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border border-white/15 bg-black shadow-[0_8px_14px_rgba(0,0,0,0.45)] sm:mr-[-5px] sm:h-[32px] sm:w-[32px]">
         <Image
           src="/newAssets/chip.png"
           alt=""
@@ -257,10 +259,23 @@ export default function CasinoTable({
   const pendingSideShow = round?.pendingSideShow || null;
   const autoAcceptSideshow = Boolean(variantState?.autoAcceptSideshow);
   const sideShowResult = round?.sideShowResult || null;
+  const viewerIsSideShowParticipant = Boolean(
+    sideShowResult &&
+      viewerSeat?.id &&
+      (viewerSeat.id === sideShowResult.requesterId ||
+        viewerSeat.id === sideShowResult.targetId),
+  );
   const visibleSideShowResult =
-    sideShowResult && sideShowResult.resolvedAt !== dismissedSideShowResultAt
+    sideShowResult &&
+    viewerIsSideShowParticipant &&
+    sideShowResult.resolvedAt !== dismissedSideShowResultAt
       ? sideShowResult
       : null;
+  const handleDismissSideShow = useCallback((resolvedAt) => {
+    if (resolvedAt) {
+      setDismissedSideShowResultAt(resolvedAt);
+    }
+  }, []);
   const isTargetPrompt = pendingSideShow?.viewerRole === "target";
   const isRequesterWaiting = pendingSideShow?.viewerRole === "requester";
   const viewerReady = Boolean(nextRoundState?.viewerAccepted);
@@ -283,6 +298,7 @@ export default function CasinoTable({
   const showRoundCompleteOverlay =
     !isPrivateMode &&
     isComplete &&
+    !visibleSideShowResult &&
     (result || isQueuedSpectator) &&
     !isHoldingRoundCompleteOverlay &&
     !(viewerReady && nextRoundDecision?.expired);
@@ -426,7 +442,7 @@ export default function CasinoTable({
     if (typeof document !== "undefined" && surfaceRef.current) {
       const domNode =
         surfaceRef.current.querySelector(`[data-seat-id="${fromSeatId}"]`) ||
-        (match ? surfaceRef.current.querySelector(`.table-seat--index-${match.seatIndex}`) : null);
+        (match ? surfaceRef.current.querySelector(`[data-seat-index="${match.seatIndex}"]`) : null);
       if (domNode) {
         return domNode;
       }
@@ -435,7 +451,7 @@ export default function CasinoTable({
     if (typeof document !== "undefined") {
       const domNode =
         document.querySelector(`[data-seat-id="${fromSeatId}"]`) ||
-        (match ? document.querySelector(`.table-seat--index-${match.seatIndex}`) : null);
+        (match ? document.querySelector(`[data-seat-index="${match.seatIndex}"]`) : null);
       if (domNode) {
         return domNode;
       }
@@ -1090,8 +1106,16 @@ export default function CasinoTable({
   }
 
   return (
-    <section className="casino-table-scene relative h-dvh overflow-hidden bg-black text-white">
+    <section className="relative h-dvh overflow-hidden bg-black text-white">
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <Image
+          src="/newAssets/table_desktop.png"
+          alt=""
+          fill
+          priority
+          aria-hidden="true"
+          className="hidden object-cover desktop-landscape:block desktop-landscape:scale-[1.12] desktop-landscape:blur-[28px] desktop-landscape:brightness-[0.32] desktop-landscape:saturate-[1.1]"
+        />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,15,16,0.06),rgba(0,6,8,0.18)_68%,rgba(0,0,0,0.62))]" />
       </div>
 
@@ -1099,11 +1123,11 @@ export default function CasinoTable({
         <TableCelebration title="You Win!" tone="win" />
       ) : null}
 
-      <div className="casino-table-scene__page relative z-[20] mx-auto h-dvh w-full max-w-none overflow-x-hidden overflow-y-auto overscroll-y-contain">
-        <div className="casino-table-scene__column flex min-h-full w-full flex-col">
-          <div className="casino-table-scene__hud sticky top-0 z-[40] -mx-3 px-3 pb-1 pt-[max(4px,env(safe-area-inset-top))] sm:mx-0 sm:px-0 sm:pb-3 sm:pt-[18px]">
+      <div className="relative z-[20] mx-auto h-dvh w-full max-w-none overflow-x-hidden overflow-y-auto overscroll-y-contain desktop-landscape:overflow-hidden">
+        <div className="m-0 flex min-h-full w-full max-w-none flex-col px-0 pb-[calc(var(--board-controls)+env(safe-area-inset-bottom))] desktop-landscape:relative desktop-landscape:h-dvh">
+          <div className="sticky top-0 z-[40] -mx-3 px-3 pb-1 pt-[max(4px,env(safe-area-inset-top))] sm:mx-0 sm:px-0 sm:pb-3 sm:pt-[18px] desktop-landscape:pointer-events-none desktop-landscape:absolute desktop-landscape:inset-x-0 desktop-landscape:top-0 desktop-landscape:m-0 desktop-landscape:px-5 desktop-landscape:pb-0 desktop-landscape:pt-3.5 desktop-landscape:[&>div>*]:pointer-events-auto">
             <div className="relative flex items-center justify-between gap-1 sm:gap-2">
-              <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+              <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                 <div className="relative shrink-0" onPointerDown={(event) => event.stopPropagation()}>
                   <TopHudButton
                     label="Open settings"
@@ -1127,54 +1151,54 @@ export default function CasinoTable({
                     }}
                   />
                 </div>
-              </div>
 
-              <div
-                className="pointer-events-auto z-[2] shrink-0 sm:absolute sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2"
-                onPointerDown={(event) => event.stopPropagation()}
-              >
-                <div className="flex items-center gap-0.5 rounded-full border border-[#ffe888]/60 bg-[linear-gradient(135deg,rgba(40,25,5,0.94)_0%,rgba(15,10,2,0.98)_100%)] p-0.5 text-white shadow-[0_4px_14px_rgba(0,0,0,0.5),0_0_12px_rgba(255,232,136,0.3)] sm:gap-1 sm:p-1">
-                  <button
-                    type="button"
-                    onClick={() => setMidGameTipAmount((prev) => Math.max(10, prev - 10))}
-                    disabled={midGameTipAmount <= 10 || midGameTipSending}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/8 text-xs font-black text-white transition-transform active:scale-90 disabled:opacity-40 sm:h-7 sm:w-7 sm:text-sm"
-                    aria-label="Decrease tip amount"
-                  >
-                    −
-                  </button>
+                <div
+                  className="pointer-events-auto z-[2] shrink-0 sm:absolute sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 lg:static lg:left-auto lg:top-auto lg:translate-x-0 lg:translate-y-0"
+                  onPointerDown={(event) => event.stopPropagation()}
+                >
+                  <div className="flex items-center gap-0.5 rounded-full border border-[#ffe888]/55 bg-black p-0.5 text-white shadow-[0_6px_18px_rgba(0,0,0,0.65)] sm:gap-1 sm:p-1">
+                    <button
+                      type="button"
+                      onClick={() => setMidGameTipAmount((prev) => Math.max(10, prev - 10))}
+                      disabled={midGameTipAmount <= 10 || midGameTipSending}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/8 text-xs font-black text-white transition-transform active:scale-90 disabled:opacity-40 sm:h-7 sm:w-7 sm:text-sm"
+                      aria-label="Decrease tip amount"
+                    >
+                      −
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleSendTip();
-                    }}
-                    disabled={midGameTipSending}
-                    className="group flex items-center justify-center gap-1 rounded-full px-1.5 py-0.5 transition-all duration-200 hover:bg-white/6 active:scale-95 disabled:opacity-70 sm:gap-1.5 sm:px-2 sm:py-1"
-                    title="Tip Dealer"
-                  >
-                    <div className="hidden h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#ffe888]/80 bg-[linear-gradient(180deg,#fff2a8_0%,#d0a22e_100%)] text-[10px] shadow-sm sm:flex">
-                      🪙
-                    </div>
-                    <div className="flex flex-col text-center sm:text-left">
-                      <span className="whitespace-nowrap text-[6.5px] font-black uppercase leading-tight tracking-[0.08em] text-[#ffe888] sm:text-[7.5px] sm:tracking-[0.12em]">
-                        {midGameTipSending ? "Sending..." : "Tip Dealer"}
-                      </span>
-                      <span className="whitespace-nowrap text-[8.5px] font-extrabold leading-tight text-[#fff7d6] sm:text-[10px]">
-                        {formatCurrencyAmount(midGameTipAmount, currency, lang)}
-                      </span>
-                    </div>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void handleSendTip();
+                      }}
+                      disabled={midGameTipSending}
+                      className="group flex items-center justify-center gap-1 rounded-full px-1.5 py-0.5 transition-all duration-200 hover:bg-white/6 active:scale-95 disabled:opacity-70 sm:gap-1.5 sm:px-2 sm:py-1"
+                      title="Tip Dealer"
+                    >
+                      <div className="hidden h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#ffe888]/80 bg-[linear-gradient(180deg,#fff2a8_0%,#d0a22e_100%)] text-[10px] shadow-sm sm:flex">
+                        🪙
+                      </div>
+                      <div className="flex flex-col text-center sm:text-left">
+                        <span className="whitespace-nowrap text-[6.5px] font-black uppercase leading-tight tracking-[0.08em] text-[#ffe888] sm:text-[7.5px] sm:tracking-[0.12em]">
+                          {midGameTipSending ? "Sending..." : "Tip Dealer"}
+                        </span>
+                        <span className="whitespace-nowrap text-[8.5px] font-extrabold leading-tight text-[#fff7d6] sm:text-[10px]">
+                          {formatCurrencyAmount(midGameTipAmount, currency, lang)}
+                        </span>
+                      </div>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setMidGameTipAmount((prev) => prev + 10)}
-                    disabled={midGameTipSending}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#ffe888]/40 bg-[linear-gradient(180deg,#fff2a8_0%,#d0a22e_100%)] text-xs font-black text-[#4a2e00] shadow-sm transition-transform active:scale-90 disabled:opacity-40 sm:h-7 sm:w-7 sm:text-sm"
-                    aria-label="Increase tip amount"
-                  >
-                    +
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setMidGameTipAmount((prev) => prev + 10)}
+                      disabled={midGameTipSending}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#ffe888]/40 bg-[linear-gradient(180deg,#fff2a8_0%,#d0a22e_100%)] text-xs font-black text-[#4a2e00] shadow-sm transition-transform active:scale-90 disabled:opacity-40 sm:h-7 sm:w-7 sm:text-sm"
+                      aria-label="Increase tip amount"
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1192,53 +1216,53 @@ export default function CasinoTable({
 
           </div>
 
-          <div className="casino-table-scene__stage relative mx-auto flex w-full flex-none items-start justify-center sm:flex-1">
-          <div className="casino-table-scene__viewport relative">
-            <div ref={surfaceRef} className="casino-table-scene__surface relative">
+          <div className="relative mx-auto -mt-[var(--board-lift)] flex min-h-0 w-full flex-auto items-stretch justify-center desktop-landscape:mt-0 desktop-landscape:h-[var(--board-avail-h)] desktop-landscape:items-center">
+          <div className="relative mx-auto aspect-auto h-[var(--board-avail-h)] max-h-[var(--board-avail-h)] min-h-[min(var(--board-avail-h),280px)] w-[min(100%,var(--board-max))] max-w-full desktop-landscape:aspect-[2/1] desktop-landscape:h-[min(var(--board-avail-h),calc(100vw/2))] desktop-landscape:min-h-0 desktop-landscape:w-[min(100vw,calc(var(--board-avail-h)*2))] desktop-landscape:flex-none desktop-landscape:shadow-[0_0_70px_rgba(0,0,0,0.72)]">
+            <div ref={surfaceRef} className="relative aspect-auto h-full w-full [container-type:size]">
               <Image
                 src="/newAssets/portraitTable.png"
                 alt="Teen Patti table"
                 fill
-                className="casino-table-scene__felt casino-table-scene__felt--portrait object-fill drop-shadow-[0_30px_50px_rgba(0,0,0,0.46)]"
+                className="object-fill drop-shadow-[0_30px_50px_rgba(0,0,0,0.46)] desktop-landscape:hidden"
                 priority
               />
               <Image
-                src="/newAssets/landscapeProd.png"
+                src="/newAssets/table_desktop.png"
                 alt=""
                 fill
                 priority
                 aria-hidden="true"
-                className="casino-table-scene__felt casino-table-scene__felt--landscape object-fill drop-shadow-[0_30px_50px_rgba(0,0,0,0.46)]"
+                className="hidden object-contain desktop-landscape:block"
               />
 
               {showSharedJokersTray ? <SharedJokersTray sharedJokers={sharedJokers} /> : null}
 
               {isStarting ? (
-                <div className="casino-table-scene__deck-layer pointer-events-none absolute inset-0 z-[25]">
-                  <div className="casino-table-scene__deck is-shuffling">
-                    <div ref={deckAnchorRef} className="casino-table-scene__deck-anchor">
-                      <HiddenDealCard className="casino-table-scene__deck-card casino-table-scene__deck-card--base" />
-                      <HiddenDealCard className="casino-table-scene__deck-card casino-table-scene__deck-card--mid" />
-                      <HiddenDealCard className="casino-table-scene__deck-card casino-table-scene__deck-card--top" />
+                <div className="pointer-events-none absolute inset-0 z-[25]">
+                  <div className="absolute left-1/2 top-[18.5%] -translate-x-1/2 desktop-landscape:top-[45%] desktop-landscape:-translate-y-1/2">
+                    <div ref={deckAnchorRef} className="relative h-[50px] w-[36px] desktop-landscape:h-[42px] desktop-landscape:w-[30px]">
+                      <HiddenDealCard className="absolute left-1/2 top-1/2 origin-center opacity-[0.58] [transform:translate3d(-2px,2px,0)_rotate(-6deg)] [&>div]:-translate-x-1/2 [&>div]:-translate-y-1/2" />
+                      <HiddenDealCard className="absolute left-1/2 top-1/2 origin-center opacity-[0.78] [transform:translate3d(0,0,0)_rotate(-2deg)] [&>div]:-translate-x-1/2 [&>div]:-translate-y-1/2" />
+                      <HiddenDealCard className="absolute left-1/2 top-1/2 origin-center opacity-100 [transform:translate3d(2px,-1px,0)_rotate(4deg)] [&>div]:-translate-x-1/2 [&>div]:-translate-y-1/2" />
                     </div>
                   </div>
                 </div>
               ) : null}
 
               {isDealing ? (
-                <div className="casino-table-scene__deck-layer pointer-events-none absolute inset-0 z-[25]">
-                  <div className="casino-table-scene__deck is-dealing">
-                    <div ref={deckAnchorRef} className="casino-table-scene__deck-anchor">
-                      <HiddenDealCard className="casino-table-scene__deck-card casino-table-scene__deck-card--base" />
-                      <HiddenDealCard className="casino-table-scene__deck-card casino-table-scene__deck-card--mid" />
-                      <HiddenDealCard className="casino-table-scene__deck-card casino-table-scene__deck-card--top" />
+                <div className="pointer-events-none absolute inset-0 z-[25]">
+                  <div className="absolute left-1/2 top-[18.5%] -translate-x-1/2 desktop-landscape:top-[45%] desktop-landscape:-translate-y-1/2">
+                    <div ref={deckAnchorRef} className="relative h-[50px] w-[36px] desktop-landscape:h-[42px] desktop-landscape:w-[30px]">
+                      <HiddenDealCard className="absolute left-1/2 top-1/2 origin-center opacity-[0.58] [transform:translate3d(-1px,2px,0)_rotate(-5deg)] [&>div]:-translate-x-1/2 [&>div]:-translate-y-1/2" />
+                      <HiddenDealCard className="absolute left-1/2 top-1/2 origin-center opacity-[0.78] [transform:translate3d(0,1px,0)_rotate(-2deg)] [&>div]:-translate-x-1/2 [&>div]:-translate-y-1/2" />
+                      <HiddenDealCard className="absolute left-1/2 top-1/2 origin-center opacity-100 [transform:translate3d(2px,-1px,0)_rotate(4deg)] motion-safe:animate-[deck-top-ready_1.1s_cubic-bezier(0.28,0.04,0.2,1)_infinite] [&>div]:-translate-x-1/2 [&>div]:-translate-y-1/2" />
                     </div>
                   </div>
 
                   {dealFlightCards.map((card) => (
                     <div
                       key={card.id}
-                      className="casino-table-scene__deal-card"
+                      className="absolute left-0 top-0 opacity-0 will-change-[transform,opacity] animate-[deal-flight_380ms_cubic-bezier(0.22,0.64,0.2,1)_forwards] [&>div]:-translate-x-1/2 [&>div]:-translate-y-1/2 [&>div]:drop-shadow-[0_10px_16px_rgba(0,0,0,0.22)]"
                       style={{
                         left: `${card.startX}px`,
                         top: `${card.startY}px`,
@@ -1281,35 +1305,24 @@ export default function CasinoTable({
 
               <div
                 ref={potRef}
-                className={`casino-table-scene__pot pointer-events-none absolute left-1/2 top-[48.6%] z-[29] -translate-x-1/2 -translate-y-1/2 text-center transition-opacity duration-[1200ms] ease-out ${
+                className={`pointer-events-none absolute left-1/2 top-[48.6%] z-[29] -translate-x-1/2 -translate-y-1/2 text-center transition-opacity duration-[1200ms] ease-out desktop-landscape:top-[58.5%] ${
                   potCollected ? "opacity-0" : potTransferring ? "opacity-35" : "opacity-100"
                 }`}
               >
-                <div className="mx-auto flex h-[56px] w-[56px] items-center justify-center">
-                  <Image
-                    src="/newAssets/chip.png"
-                    alt=""
-                    width={38}
-                    height={34}
-                    aria-hidden="true"
-                    className="object-contain"
-                    style={{ width: 38, height: "auto" }}
-                  />
-                </div>
-                <span className="mt-0.5 block text-[8px] font-black uppercase tracking-[0.16em] text-white/54">
+                <span className="block text-[8px] font-black uppercase tracking-[0.16em] text-white/54">
                   Table Pot
                 </span>
-                <strong className="block text-[28px] font-black leading-none text-[#ffde83] sm:text-[32px] transition-transform duration-300">
+                <strong className="mt-1 block text-[28px] font-black leading-none text-[#ffde83] sm:text-[32px] transition-transform duration-300">
                   {formatLocalizedNumber(displayedPotAmount, currency, lang)}
                 </strong>
               </div>
 
               {(potPayoutFlights.length > 0 || chipTransferFlights.length > 0) ? (
-                <div className="casino-table-scene__pot-flight-layer pointer-events-none absolute inset-0 z-[35]">
+                <div className="pointer-events-none absolute inset-0 z-[35]">
                   {[...chipTransferFlights, ...potPayoutFlights].map((flight) => (
                     <div
                       key={flight.id}
-                      className="casino-table-scene__pot-flight"
+                      className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 opacity-0 will-change-[transform,opacity] animate-[pot-flight_1800ms_cubic-bezier(0.33,0.08,0.18,1)_forwards]"
                       onAnimationEnd={() => {
                         setChipTransferFlights((current) =>
                           current.some((item) => item.id === flight.id)
@@ -1343,7 +1356,7 @@ export default function CasinoTable({
                         style={{ width: flight.amountPrefix === "-" ? 28 : 34, height: "auto" }}
                       />
                       {flight.showAmount && flight.amount > 0 ? (
-                        <strong className="casino-table-scene__pot-flight-amount">
+                        <strong className="whitespace-nowrap rounded-full border border-[rgba(255,222,131,0.45)] bg-[linear-gradient(180deg,rgba(40,24,8,0.92),rgba(18,10,4,0.96))] px-2.5 py-[3px] text-xs font-black tracking-[0.04em] text-[#ffde83] shadow-[0_10px_18px_rgba(0,0,0,0.28)]">
                           {flight.amountPrefix || "+"}{flight.amount.toLocaleString("en-IN")}
                         </strong>
                       ) : null}
@@ -1353,8 +1366,8 @@ export default function CasinoTable({
               ) : null}
 
               {showRoundCompleteOverlay ? (
-                <div className="casino-table-scene__complete-shell pointer-events-none fixed inset-x-0 bottom-0 z-[34] flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:pb-5">
-                  <div className="casino-table-scene__complete-card pointer-events-auto flex w-full max-w-[22rem] flex-col items-center gap-3 rounded-[22px] border border-[#ffffff18] bg-[linear-gradient(180deg,rgba(7,44,48,0.48),rgba(3,16,19,0.58))] px-5 py-4 text-center shadow-[0_22px_40px_rgba(0,0,0,0.22)] backdrop-blur-[10px]">
+                <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[34] flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:pb-5">
+                  <div className="pointer-events-auto flex w-full max-w-[22rem] flex-col items-center gap-3 rounded-[22px] border border-[#ffffff18] bg-[linear-gradient(180deg,rgba(7,44,48,0.48),rgba(3,16,19,0.58))] px-5 py-4 text-center shadow-[0_22px_40px_rgba(0,0,0,0.22)] backdrop-blur-[10px]">
                     {potLimitReached && !isQueuedSpectator ? (
                       <div className="rounded-full border border-[#ffd08a]/35 bg-[rgba(88,52,18,0.88)] px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-[#ffe8bf]">
                         Pot Limit Reached This Round
@@ -1447,10 +1460,16 @@ export default function CasinoTable({
         </div>
 
         {(isStarting || isDealing) ? (
-          <div className="casino-table-scene__deal-status pointer-events-none fixed inset-x-0 bottom-0 z-[32] flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:pb-5">
-            <div className="flex w-[min(100%,20rem)] items-center gap-3 rounded-[18px] border border-[#ffffff14] bg-[linear-gradient(180deg,rgba(8,52,57,0.92),rgba(4,22,25,0.96))] px-3 py-2.5 shadow-[0_18px_34px_rgba(0,0,0,0.26)] backdrop-blur-md">
-              <div className="casino-table-scene__deal-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/8">
-                <span className={`casino-table-scene__deal-icon-core ${isStarting ? "is-shuffling" : "is-dealing"}`} />
+          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[32] flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:pb-5">
+            <div className="flex w-[min(100%,20rem)] items-center gap-3 rounded-[18px] border border-white/15 bg-black/95 px-3 py-2.5 shadow-[0_18px_34px_rgba(0,0,0,0.5)] backdrop-blur-md">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/8">
+                <span
+                  className={`relative h-[18px] w-[18px] before:absolute before:inset-0 before:rounded-full before:border-2 before:border-[rgba(255,222,155,0.86)] before:content-[''] after:absolute after:inset-0 after:rounded-full after:border-2 after:border-[rgba(255,222,155,0.86)] after:content-[''] ${
+                    isStarting
+                      ? "motion-safe:before:animate-[deck-status-pulse_1.2s_ease-in-out_infinite] motion-safe:after:animate-[deck-status-pulse_1.2s_ease-in-out_0.24s_infinite]"
+                      : "before:rotate-45 after:-rotate-45 motion-safe:before:animate-[deal-status-sweep_1s_ease-in-out_infinite] motion-safe:after:animate-[deal-status-sweep-reverse_1s_ease-in-out_0.18s_infinite]"
+                  }`}
+                />
               </div>
               <div className="min-w-0 flex-1">
                 <strong className="block text-[11px] font-black uppercase tracking-[0.18em] text-white/90">
@@ -1474,7 +1493,7 @@ export default function CasinoTable({
         ) : null}
 
         {pendingSideShow ? (
-          <div className="casino-table-scene__side-show fixed inset-x-0 top-[154px] z-[32] flex justify-center px-4 sm:top-[164px]">
+          <div className="fixed inset-x-0 top-[154px] z-[32] flex justify-center px-4 sm:top-[164px]">
             <div className="w-[min(calc(100vw-32px),15.5rem)] rounded-[14px] border border-[#ffffff12] bg-[linear-gradient(180deg,rgba(8,52,57,0.95),rgba(4,19,22,0.98))] px-3 py-2 shadow-[0_12px_22px_rgba(0,0,0,0.28)] backdrop-blur-md">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="rounded-full border border-[#43d8cc]/22 bg-[#081c1f]/72 px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-[#abfff5]">
@@ -1509,33 +1528,18 @@ export default function CasinoTable({
               </div>
             </div>
           </div>
-        ) : visibleSideShowResult && !showRoundCompleteOverlay ? (
-          <div className="casino-table-scene__side-show-result fixed inset-x-0 top-[154px] z-[32] flex justify-center px-4 sm:top-[164px]">
-            <div className="flex w-[min(calc(100vw-32px),15.5rem)] items-center justify-between gap-2 rounded-[14px] border border-[#ffffff12] bg-[linear-gradient(180deg,rgba(8,52,57,0.95),rgba(4,19,22,0.98))] px-3 py-2 shadow-[0_12px_22px_rgba(0,0,0,0.28)] backdrop-blur-md">
-              <div className="min-w-0">
-                <span className="mb-0.5 block w-fit rounded-full border border-[#43d8cc]/22 bg-[#081c1f]/72 px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-[#abfff5]">
-                  Side Show
-                </span>
-                <span className="block text-[11px] font-semibold leading-snug text-white/82">
-                {(visibleSideShowResult.winnerId === visibleSideShowResult.requesterId
-                  ? visibleSideShowResult.requesterName
-                  : visibleSideShowResult.targetName)} won the side show
-                </span>
-              </div>
-              <button
-                type="button"
-                className="rounded-full border border-white/10 bg-white/8 px-2 py-0.5 text-xs font-bold text-white/70"
-                aria-label="Close side show result"
-                onClick={() => setDismissedSideShowResultAt(visibleSideShowResult.resolvedAt)}
-              >
-                ×
-              </button>
-            </div>
-          </div>
+        ) : visibleSideShowResult ? (
+          <SideShowShowdown
+            sideShowResult={visibleSideShowResult}
+            seats={tableSeats}
+            viewerId={viewerSeat?.id || null}
+            isRoundComplete={isComplete}
+            onComplete={handleDismissSideShow}
+          />
         ) : null}
 
         {waitingForSeat ? (
-          <div className="casino-table-scene__spectator fixed inset-x-0 bottom-0 z-[32] flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:pb-5">
+          <div className="fixed inset-x-0 bottom-0 z-[32] flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:pb-5">
             <div className="w-full max-w-[22rem] rounded-[16px] border border-[#3be7de]/24 bg-[linear-gradient(180deg,rgba(7,49,54,0.94),rgba(4,21,24,0.98))] px-4 py-3 text-center shadow-[0_14px_24px_rgba(0,0,0,0.3)] backdrop-blur-sm">
               <strong className="block text-[11px] font-black uppercase tracking-[0.14em] text-[#abfff5]">
                 Spectating current round

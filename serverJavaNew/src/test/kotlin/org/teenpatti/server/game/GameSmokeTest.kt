@@ -1599,4 +1599,63 @@ internal class GameSmokeTest {
         assertTrue(first.packed || second.packed)
         assertNotNull(round.recentSideShowResult)
     }
+
+    @Test
+    fun acceptedSideShowShowsShowdownOnlyToParticipantsAndPausesNextTurn() {
+        val clock = FixedClock()
+        val scheduler = ManualScheduler()
+        val service = roundService(clock = clock, scheduler = scheduler)
+        service.startRound(
+            listOf(
+                participant("player-1", "Alpha"),
+                participant("player-2", "Bravo"),
+                participant("player-3", "Charlie"),
+            ),
+        )
+        service.state.round!!.status = "active"
+        val round = service.state.round!!
+        val requester = seat(service, "player-1")
+        val target = seat(service, "player-2")
+        val observer = seat(service, "player-3")
+        requester.seen = true
+        target.seen = true
+        setSeatCards(requester, card("A", "spades"), card("A", "hearts"), card("A", "clubs"))
+        setSeatCards(target, card("K", "spades"), card("Q", "hearts"), card("9", "clubs"))
+
+        round.pendingSideShow = sideShow(requester.id, requester.name, target.id, target.name)
+        val acceptedAtMs = clock.now().toEpochMilli()
+        service.performAction(target.id, "sideshow_accept", emptyMap())
+
+        @Suppress("UNCHECKED_CAST")
+        val observerRound = service.getTableState(observer.id)["round"] as Map<String, Any?>
+        assertNull(observerRound["sideShowResult"])
+
+        @Suppress("UNCHECKED_CAST")
+        val requesterRound = service.getTableState(requester.id)["round"] as Map<String, Any?>
+        @Suppress("UNCHECKED_CAST")
+        val sideShowPayload = requesterRound["sideShowResult"] as Map<String, Any?>
+        assertEquals(requester.id, sideShowPayload["winnerId"])
+        assertEquals(target.id, sideShowPayload["loserId"])
+        assertEquals(true, sideShowPayload["viewerIsParticipant"])
+        assertNotNull(sideShowPayload["showdownEndsAt"])
+        val showdownDurationMs = (sideShowPayload["showdownDurationMs"] as Number).toLong()
+        assertTrue(showdownDurationMs > 0L)
+
+        @Suppress("UNCHECKED_CAST")
+        val targetRound = service.getTableState(target.id)["round"] as Map<String, Any?>
+        assertNotNull(targetRound["sideShowResult"])
+
+        @Suppress("UNCHECKED_CAST")
+        val reveals = sideShowPayload["reveals"] as List<Map<String, Any?>>
+        assertEquals(2, reveals.size)
+        val requesterReveal = reveals.first { it["playerId"] == requester.id }
+        val targetReveal = reveals.first { it["playerId"] == target.id }
+        assertEquals("Trail", requesterReveal["handLabel"])
+        assertEquals("High Card", targetReveal["handLabel"])
+        assertEquals(3, (requesterReveal["cards"] as List<*>).size)
+        assertEquals(3, (targetReveal["cards"] as List<*>).size)
+
+        val turnStartedMs = Instant.parse(round.turnStartedAt!!).toEpochMilli()
+        assertEquals(acceptedAtMs + showdownDurationMs, turnStartedMs)
+    }
 }

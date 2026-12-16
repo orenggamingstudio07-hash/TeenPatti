@@ -11,22 +11,35 @@ import org.teenpatti.server.FixedClock
 import org.teenpatti.server.InMemoryPrivateRoomRepository
 import org.teenpatti.server.InMemoryPublicSessionRepository
 import org.teenpatti.server.InMemoryRoundHistoryRepository
+import org.teenpatti.server.InMemoryTableRepository
+import org.teenpatti.server.IncrementingIdGenerator
+import org.teenpatti.server.FixedRandomSource
 import org.teenpatti.server.ManualScheduler
 import org.teenpatti.server.clientSeed
 import org.teenpatti.server.common.AppException
+import org.teenpatti.server.common.ScheduledTask
+import org.teenpatti.server.common.Scheduler
 import org.teenpatti.server.config.AppEnvironment
+import org.teenpatti.server.game.NoOpPlayerPresence
+import org.teenpatti.server.game.NoOpPublicTableRealtimeGateway
 import org.teenpatti.server.game.RoundHistoryEntry
 import org.teenpatti.server.game.RoundHistoryParticipant
 import org.teenpatti.server.game.RoundHistoryWinner
 import org.teenpatti.server.infrastructure.persistence.WalletTransaction
 import org.teenpatti.server.infrastructure.persistence.WalletTransactionRepository
+import org.teenpatti.server.invokeMaybeStartNextRound
+import org.teenpatti.server.managedTable
 import org.teenpatti.server.platform.api.PlatformController
 import org.teenpatti.server.platform.api.PlatformProfileRequest
 import org.teenpatti.server.platform.api.PlatformRoundHistoryRequest
 import org.teenpatti.server.platform.api.PlatformSessionRequest
 import org.teenpatti.server.platform.api.PlatformTransactionHistoryRequest
+import org.teenpatti.server.privateroom.NoOpPrivateRoomRealtimeGateway
+import org.teenpatti.server.privateroom.PrivateRoomManager
 import org.teenpatti.server.privateRoomManager
 import org.teenpatti.server.publicManager
+import org.teenpatti.server.publictable.PublicTableManager
+import org.teenpatti.server.testGameConfig
 import java.net.InetSocketAddress
 
 internal class PlatformIntegrationSmokeTest {
@@ -44,12 +57,20 @@ internal class PlatformIntegrationSmokeTest {
 
     @Test
     fun operationsGameTypeMapsTtypePerSpecification() {
+        assertEquals(1, OperationsGameType.BET.ttype)
+        assertEquals(1, OperationsGameType.WIN.ttype)
         assertEquals(1, OperationsGameType.SPIN.ttype)
         assertEquals(1, OperationsGameType.FREESPIN.ttype)
         assertEquals(1, OperationsGameType.BONUS.ttype)
         assertEquals(1, OperationsGameType.GAMBLE.ttype)
         assertEquals(1, OperationsGameType.GAMBLE_COLLECT.ttype)
+        assertEquals(1, OperationsGameType.TIP.ttype)
+        assertEquals(1, OperationsGameType.COMMISSION.ttype)
         assertEquals(2, OperationsGameType.REFUND.ttype)
+        assertEquals(OperationsGameType.BET, OperationsGameType.fromCode("bet"))
+        assertEquals(OperationsGameType.WIN, OperationsGameType.fromCode("win"))
+        assertEquals(OperationsGameType.TIP, OperationsGameType.fromCode("tip"))
+        assertEquals(OperationsGameType.COMMISSION, OperationsGameType.fromCode("commission"))
         assertEquals(OperationsGameType.GAMBLE_COLLECT, OperationsGameType.fromCode("gamble_collect"))
         assertEquals(OperationsGameType.REFUND, OperationsGameType.fromCode("refund"))
     }
@@ -283,21 +304,21 @@ internal class PlatformIntegrationSmokeTest {
             assertEquals(4, server.requestCount("/api/v1/wallet/credit-transfer"))
             val bodies = server.requestBodies("/api/v1/wallet/credit-transfer")
 
-            // 1. Debit (bet=10, win=0, game_type=spin, ttype=1)
+            // 1. Debit (bet=10, win=0, game_type=bet, ttype=1)
             assertEquals(true, bodies[0].contains(""""token":"1e5e5ad8-a2b09164-b240b1f1-e1ef5c62""""))
             assertEquals(true, bodies[0].contains(""""partner_code":"ALPHA-TEST""""))
             assertEquals(true, bodies[0].contains(""""gid":1001"""))
             assertEquals(true, bodies[0].contains(""""bet":10"""))
             assertEquals(true, bodies[0].contains(""""win":0"""))
-            assertEquals(true, bodies[0].contains(""""game_type":"spin""""))
+            assertEquals(true, bodies[0].contains(""""game_type":"bet""""))
             assertEquals(true, bodies[0].contains(""""tranid":"1001-rnd8841-1""""))
             assertEquals(true, bodies[0].contains(""""ttype":1"""))
             assertEquals(true, bodies[0].contains(""""roundid":"rnd8841""""))
 
-            // 2. Credit (bet=0, win=25, game_type=spin, ttype=1)
+            // 2. Credit (bet=0, win=25, game_type=win, ttype=1)
             assertEquals(true, bodies[1].contains(""""bet":0"""))
             assertEquals(true, bodies[1].contains(""""win":25"""))
-            assertEquals(true, bodies[1].contains(""""game_type":"spin""""))
+            assertEquals(true, bodies[1].contains(""""game_type":"win""""))
             assertEquals(true, bodies[1].contains(""""ttype":1"""))
 
             // 3. Refund (bet=10, win=0, game_type=refund, ttype=2)
@@ -558,6 +579,220 @@ internal class PlatformIntegrationSmokeTest {
         }
     }
 
+    @Test
+    fun walletCreditFallsBackToPartnerCodeAndUserIdWhenTokenExpires() {
+        withPlatformServer { server ->
+            var attempts = 0
+            server.respondWithStatus("/api/v1/wallet/credit-transfer") {
+                attempts += 1
+                if (attempts == 1) {
+                    401 to """{"status":false,"code":"ERR-0012","msg":"Session expired"}"""
+                } else {
+                    200 to """{"status":true,"balance":1450}"""
+                }
+            }
+            val repository = InMemoryWalletTransactionRepository()
+            val wallet =
+                PlatformWalletService(platformEnv(server.baseUrl()), repository, InMemoryRoundHistoryRepository(), FixedClock()).also {
+                    it.retryDelayMs = 0L
+                }
+            val player = PlatformPlayerRef("player-1", "op-user-77", "expired-token", 1001, "ALPHA-TEST", "127.0.0.1", false)
+
+            wallet.credit(player, "rnd-exp-1", "tp:rnd-exp-1:player-1:payout", 450, "Late win payout")
+
+            assertEquals(2, server.requestCount("/api/v1/wallet/credit-transfer"))
+            val bodies = server.requestBodies("/api/v1/wallet/credit-transfer")
+            assertEquals(true, bodies[0].contains(""""token":"expired-token""""))
+            assertEquals(false, bodies[1].contains(""""token":"""))
+            assertEquals(true, bodies[1].contains(""""partner_code":"ALPHA-TEST""""))
+            assertEquals(true, bodies[1].contains(""""user_id":"op-user-77""""))
+            assertEquals(true, bodies[1].contains(""""tranid":"tp:rnd-exp-1:player-1:payout""""))
+            assertEquals("applied", repository.loadByOperationKey("tp:rnd-exp-1:player-1:payout")!!.status)
+        }
+    }
+
+    @Test
+    fun walletRetryPendingCreditsRecoversTransientlyFailedCreditWithSameTranid() {
+        withPlatformServer { server ->
+            var failFirstCycle = true
+            server.respondWithStatus("/api/v1/wallet/credit-transfer") {
+                if (failFirstCycle) {
+                    503 to """{"status":false,"code":"ERR-0020","msg":"Gateway temporarily unavailable"}"""
+                } else {
+                    200 to """{"status":true,"balance":2500}"""
+                }
+            }
+            val repository = InMemoryWalletTransactionRepository()
+            val wallet =
+                PlatformWalletService(platformEnv(server.baseUrl()), repository, InMemoryRoundHistoryRepository(), FixedClock()).also {
+                    it.retryDelayMs = 0L
+                    it.maxRetryAttempts = 2
+                }
+            val player = PlatformPlayerRef("player-1", "op-user-88", "valid-token", 1001, "ALPHA-TEST", "127.0.0.1", false)
+
+            val error =
+                assertThrows(AppException::class.java) {
+                    wallet.credit(player, "rnd-retry-1", "tp:rnd-retry-1:player-1:payout", 1500, "Payout")
+                }
+            assertEquals("platform_payout_pending", error.code)
+            assertEquals("failed", repository.loadByOperationKey("tp:rnd-retry-1:player-1:payout")!!.status)
+
+            failFirstCycle = false
+            val recovered = wallet.retryPendingCredits(10)
+
+            assertEquals(1, recovered)
+            assertEquals("applied", repository.loadByOperationKey("tp:rnd-retry-1:player-1:payout")!!.status)
+            assertEquals(true, server.requestBodies("/api/v1/wallet/credit-transfer").last().contains(""""tranid":"tp:rnd-retry-1:player-1:payout""""))
+        }
+    }
+
+    @Test
+    fun publicTableCreditsHumanWinnerWhenBotEndsRoundViaAsyncEvent() {
+        withPlatformServer { server ->
+            server.respondJson("/api/v1/wallet/credit-transfer") { """{"status":true,"balance":15000}""" }
+            val walletRepository = InMemoryWalletTransactionRepository()
+            val roundHistoryRepository = InMemoryRoundHistoryRepository()
+            val clock = FixedClock()
+            val scheduler = DrainingScheduler()
+            val wallet =
+                PlatformWalletService(platformEnv(server.baseUrl()), walletRepository, roundHistoryRepository, clock).also {
+                    it.retryDelayMs = 0L
+                }
+            val config =
+                testGameConfig("classic").also {
+                    it.playerCount = 2
+                    it.publicTableMaxBots = 1
+                }
+            val manager =
+                PublicTableManager(
+                    config,
+                    InMemoryTableRepository(),
+                    InMemoryPublicSessionRepository(),
+                    roundHistoryRepository,
+                    clock,
+                    IncrementingIdGenerator(),
+                    FixedRandomSource(),
+                    scheduler,
+                    NoOpPublicTableRealtimeGateway(),
+                    NoOpPlayerPresence(),
+                    15_000L,
+                    "node-a",
+                    platformWalletService = wallet,
+                ).also { it.initialize() }
+
+            val platformSession =
+                PlatformSession().also {
+                    it.userId = "op-human-1"
+                    it.token = "human-token"
+                    it.gameId = 1001
+                    it.partnerCode = "ALPHA-TEST"
+                    it.user =
+                        PlatformUser().also { user ->
+                            user.userId = "op-human-1"
+                            user.username = "HumanWinner"
+                            user.balance = 10000
+                            user.currency = "INR"
+                            user.operatorId = "ALPHA-TEST"
+                        }
+                }
+            val joined = manager.joinPlatformPublicTable(platformSession, clientSeed("human"), "127.0.0.1")
+            val tableId = joined["tableId"] as String
+            val table = managedTable(manager, tableId)
+
+            // Start the round (1 human + 1 bot) and activate play directly
+            invokeMaybeStartNextRound(manager, table)
+            val round = table.service.state.round!!
+            val botSeat = round.seats.first { it.isBot }
+            val botIndex = round.seats.indexOfFirst { it.id == botSeat.id }
+            round.activePlayerIndex = botIndex
+            round.status = "active"
+            scheduler.clear()
+
+            // Bot packs directly inside RoundTableService (bypassing PublicTableManager.performAction),
+            // leaving the human as winner and emitting round_complete asynchronously.
+            table.service.performAction(botSeat.id, "pack", emptyMap())
+            scheduler.runImmediate()
+
+            val creditTxns = walletRepository.listRecentTransactions("op-human-1", "credit", 0, 10)
+            assertEquals(1, creditTxns.size)
+            assertEquals("applied", creditTxns.single().status)
+            assertEquals(round.id, creditTxns.single().roundId)
+            assertEquals(round.result!!.payout, creditTxns.single().amount)
+            assertEquals("win", creditTxns.single().requestPayload["game_type"])
+            assertEquals(1, creditTxns.single().requestPayload["ttype"])
+        }
+    }
+
+    @Test
+    fun privateRoomCreditsWinnerWhenOpponentDisconnectTimeoutCompletesRound() {
+        withPlatformServer { server ->
+            server.respondJson("/api/v1/wallet/credit-transfer") { """{"status":true,"balance":15000}""" }
+            val walletRepository = InMemoryWalletTransactionRepository()
+            val roundHistoryRepository = InMemoryRoundHistoryRepository()
+            val clock = FixedClock()
+            val scheduler = DrainingScheduler()
+            val wallet =
+                PlatformWalletService(platformEnv(server.baseUrl()), walletRepository, roundHistoryRepository, clock).also {
+                    it.retryDelayMs = 0L
+                }
+            val roomManager =
+                PrivateRoomManager(
+                    InMemoryPrivateRoomRepository(),
+                    testGameConfig("classic"),
+                    mapOf("classic" to testGameConfig("classic")),
+                    roundHistoryRepository,
+                    NoOpPrivateRoomRealtimeGateway(),
+                    clock,
+                    IncrementingIdGenerator(),
+                    FixedRandomSource(),
+                    scheduler,
+                    15_000L,
+                    604_800_000L,
+                    "node-a",
+                    platformWalletService = wallet,
+                )
+
+            fun session(userId: String, username: String, token: String) =
+                PlatformSession().also {
+                    it.userId = userId
+                    it.token = token
+                    it.gameId = 1001
+                    it.partnerCode = "ALPHA-TEST"
+                    it.user =
+                        PlatformUser().also { user ->
+                            user.userId = userId
+                            user.username = username
+                            user.balance = 10000
+                            user.currency = "INR"
+                            user.operatorId = "ALPHA-TEST"
+                        }
+                }
+
+            val created = roomManager.createPlatformRoom("Room", session("op-host", "Host", "host-token"), clientSeed("host"), "classic", 1000, "127.0.0.1")
+            val roomCode = created["roomCode"] as String
+            val hostId = created["playerId"] as String
+            val hostToken = created["playerToken"] as String
+
+            val joined = roomManager.joinPlatformRoom(roomCode, session("op-guest", "Guest", "guest-token"), clientSeed("guest"), "127.0.0.1")
+            val guestId = joined["playerId"] as String
+            val guestToken = joined["playerToken"] as String
+
+            roomManager.startRound(roomCode, hostId, hostToken)
+            // Advance past starting & dealing timers so the round is active
+            repeat(4) { scheduler.runNext() }
+            scheduler.clear()
+
+            // Guest disconnects and times out -> forcePack completes round with Host as winner
+            roomManager.disconnect(roomCode, guestId, guestToken)
+            scheduler.runAll()
+
+            val creditTxns = walletRepository.listRecentTransactions("op-host", "credit", 0, 10)
+            assertEquals(1, creditTxns.size)
+            assertEquals("applied", creditTxns.single().status)
+            assertEquals(true, creditTxns.single().amount > 0)
+        }
+    }
+
     private fun platformEnv(
         baseUrl: String,
         platformGameId: Int = 1001,
@@ -601,6 +836,45 @@ internal class PlatformIntegrationSmokeTest {
             block(server)
         } finally {
             server.close()
+        }
+    }
+}
+
+private class DrainingScheduler : Scheduler {
+    private data class Entry(val delayMs: Long, val task: Runnable, var cancelled: Boolean = false)
+    private val queue = mutableListOf<Entry>()
+
+    override fun schedule(delayMs: Long, task: Runnable): ScheduledTask {
+        val entry = Entry(delayMs, task)
+        queue.add(entry)
+        return ScheduledTask { entry.cancelled = true }
+    }
+
+    fun clear() {
+        queue.clear()
+    }
+
+    fun runNext() {
+        val next = queue.firstOrNull { !it.cancelled } ?: return
+        queue.remove(next)
+        next.task.run()
+    }
+
+    fun runImmediate() {
+        var guard = 0
+        while (guard++ < 50) {
+            val next = queue.firstOrNull { !it.cancelled && it.delayMs == 0L } ?: break
+            queue.remove(next)
+            next.task.run()
+        }
+    }
+
+    fun runAll() {
+        var guard = 0
+        while (guard++ < 50) {
+            val next = queue.firstOrNull { !it.cancelled } ?: break
+            queue.remove(next)
+            next.task.run()
         }
     }
 }

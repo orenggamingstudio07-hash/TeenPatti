@@ -99,15 +99,18 @@ function CustomRoomModalDialog({
   }
 
   return (
-    <div className="private-room-modal-backdrop" role="presentation">
+    <div
+      className="fixed inset-0 z-[80] flex items-end justify-center overflow-y-auto bg-[radial-gradient(circle_at_top,rgba(255,186,83,0.14),transparent_26%),rgba(20,3,8,0.82)] p-3 backdrop-blur-[10px] md:items-center md:p-[clamp(16px,3vw,32px)]"
+      role="presentation"
+    >
       <div
-        className="private-room-modal"
+        className="relative m-auto max-h-[calc(100dvh-24px)] w-full overflow-y-auto rounded-t-[26px] rounded-b-[18px] border-[3px] border-[rgba(242,199,92,0.92)] bg-[radial-gradient(circle_at_top_right,rgba(255,210,112,0.12),transparent_28%),linear-gradient(180deg,rgba(118,10,18,0.96),rgba(49,6,11,0.98))] p-[clamp(22px,3vw,30px)] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_30px_64px_rgba(0,0,0,0.44)] md:max-h-[min(760px,calc(100dvh-32px))] md:max-w-[560px] md:rounded-[28px]"
         role="dialog"
         aria-modal="true"
         aria-label={isInLobby ? "Custom Room Lobby" : mode === "create" ? "Create Custom Room" : "Join Custom Room"}
       >
         <button
-          className="private-room-close"
+          className="absolute right-[14px] top-[14px] flex h-[42px] w-[42px] cursor-pointer items-center justify-center rounded-full border-2 border-[rgba(255,231,176,0.28)] bg-white/8 text-[26px] leading-none text-white transition hover:bg-white/15 disabled:opacity-50"
           type="button"
           onClick={isInLobby && typeof onLeaveRoom === "function" ? onLeaveRoom : onClose}
           disabled={busy}
@@ -118,15 +121,15 @@ function CustomRoomModalDialog({
 
         {isInLobby ? (
           <div className="flex flex-col gap-4">
-            <div className="private-room-modal-copy !mb-2">
+            <div className="mb-2 flex flex-col gap-1.5 pr-[42px]">
               <div className="flex items-center gap-2">
-                <p className="private-room-kicker">Custom Room Lobby</p>
+                <p className="m-0 text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd66d] md:font-extrabold">Custom Room Lobby</p>
                 <span className="rounded-full bg-[#33d552]/20 px-2 py-0.5 text-[10px] font-semibold sm:font-extrabold uppercase tracking-wider text-[#96f2a5]">
                   No Bots
                 </span>
               </div>
-              <h2>{roomState?.roomName || `${GAME_VARIANT.label} Room`}</h2>
-              <span>
+              <h2 className="m-0 text-[26px] font-semibold leading-[0.95] text-white md:text-[clamp(28px,3.2vw,40px)] md:font-bold">{roomState?.roomName || `${GAME_VARIANT.label} Room`}</h2>
+              <span className="text-[15px] text-[rgba(255,244,221,0.84)]">
                 Share this room code with friends. The game will start when the host clicks Start Game.
               </span>
             </div>
@@ -227,7 +230,7 @@ function CustomRoomModalDialog({
             </div>
 
             {activeError ? (
-              <div className="private-room-error text-center" role="alert">
+              <div className="min-h-[22px] text-center text-sm font-bold text-[#ff9e8d]" role="alert">
                 {activeError}
               </div>
             ) : null}
@@ -265,20 +268,25 @@ function CustomRoomModalDialog({
           </div>
         ) : (
           <div>
-            <div className="private-room-modal-copy">
-              <p className="private-room-kicker">{GAME_VARIANT.title} · Custom Room</p>
-              <h2>{mode === "create" ? "Create Room" : "Join with Code"}</h2>
-              <span>
+            <div className="mb-[22px] flex flex-col gap-1.5 pr-[42px]">
+              <p className="m-0 text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd66d] md:font-extrabold">{GAME_VARIANT.title} · Custom Room</p>
+              <h2 className="m-0 text-[26px] font-semibold leading-[0.95] text-white md:text-[clamp(28px,3.2vw,40px)] md:font-bold">{mode === "create" ? "Create Room" : "Join with Code"}</h2>
+              <span className="text-[15px] text-[rgba(255,244,221,0.84)]">
                 Play {GAME_VARIANT.label} privately with friends. No bots, strict room code access only.
               </span>
             </div>
 
-            <div className="private-room-toggle" role="tablist" aria-label="Room mode">
+            <div className="mb-[18px] grid grid-cols-1 gap-2.5 md:grid-cols-2" role="tablist" aria-label="Room mode">
               <button
                 type="button"
                 role="tab"
                 aria-selected={mode === "create"}
-                className={mode === "create" ? "is-active" : ""}
+                className={[
+                  "min-h-[52px] cursor-pointer rounded-[18px] border-2 text-[15px] font-bold transition",
+                  mode === "create"
+                    ? "border-[rgba(243,198,86,0.94)] bg-[linear-gradient(180deg,rgba(243,196,85,0.28),rgba(162,87,18,0.22))] text-white"
+                    : "border-[rgba(255,232,175,0.18)] bg-white/[0.06] text-[rgba(255,245,227,0.88)] hover:bg-white/10",
+                ].join(" ")}
                 onClick={() => {
                   setMode("create");
                   setLocalError("");
@@ -291,7 +299,12 @@ function CustomRoomModalDialog({
                 type="button"
                 role="tab"
                 aria-selected={mode === "join"}
-                className={mode === "join" ? "is-active" : ""}
+                className={[
+                  "min-h-[52px] cursor-pointer rounded-[18px] border-2 text-[15px] font-bold transition",
+                  mode === "join"
+                    ? "border-[rgba(243,198,86,0.94)] bg-[linear-gradient(180deg,rgba(243,196,85,0.28),rgba(162,87,18,0.22))] text-white"
+                    : "border-[rgba(255,232,175,0.18)] bg-white/[0.06] text-[rgba(255,245,227,0.88)] hover:bg-white/10",
+                ].join(" ")}
                 onClick={() => {
                   setMode("join");
                   setLocalError("");
@@ -303,7 +316,7 @@ function CustomRoomModalDialog({
             </div>
 
             {mode === "create" ? (
-              <form className="private-room-form" onSubmit={handleCreateSubmit}>
+              <form className="flex flex-col gap-3.5" onSubmit={handleCreateSubmit}>
                 <div className="rounded-[14px] border border-[#ffd778]/45 bg-[linear-gradient(180deg,rgba(162,87,18,0.34),rgba(70,25,12,0.55))] px-4 py-3 text-left">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-white/70">
@@ -329,23 +342,23 @@ function CustomRoomModalDialog({
                 </div>
 
                 {activeError ? (
-                  <div className="private-room-error" role="alert">
+                  <div className="min-h-[22px] text-sm font-bold text-[#ff9e8d]" role="alert">
                     {activeError}
                   </div>
                 ) : null}
 
                 <button
                   type="submit"
-                  className="private-room-submit"
+                  className="min-h-[58px] cursor-pointer rounded-[18px] border-[3px] border-[rgba(255,239,199,0.16)] bg-[linear-gradient(180deg,#efbb50,#9f621a)] text-[17px] font-extrabold text-[#2e1304] shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_18px_24px_rgba(0,0,0,0.24)] transition hover:brightness-105 active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={busy}
                 >
                   {busy ? "Creating Custom Room..." : `Create ${GAME_VARIANT.label} Room`}
                 </button>
               </form>
             ) : (
-              <form className="private-room-form" onSubmit={handleJoinSubmit}>
-                <label className="private-room-field">
-                  <span>Room Code</span>
+              <form className="flex flex-col gap-3.5" onSubmit={handleJoinSubmit}>
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm font-bold text-[#ffe7a2]">Room Code</span>
                   <input
                     type="text"
                     value={inputRoomCode}
@@ -355,7 +368,7 @@ function CustomRoomModalDialog({
                       )
                     }
                     placeholder="e.g. ABCDEF"
-                    className="font-mono text-center text-2xl font-semibold sm:font-black tracking-[0.3em] uppercase"
+                    className="min-h-[56px] w-full rounded-[16px] border-2 border-[rgba(255,231,171,0.14)] bg-[rgba(27,7,10,0.66)] px-4 text-center font-mono text-2xl font-semibold uppercase tracking-[0.3em] text-white outline-none placeholder:text-[rgba(255,240,214,0.44)] sm:font-black"
                     disabled={busy}
                     autoFocus
                     required
@@ -368,14 +381,14 @@ function CustomRoomModalDialog({
                 </div>
 
                 {activeError ? (
-                  <div className="private-room-error" role="alert">
+                  <div className="min-h-[22px] text-sm font-bold text-[#ff9e8d]" role="alert">
                     {activeError}
                   </div>
                 ) : null}
 
                 <button
                   type="submit"
-                  className="private-room-submit"
+                  className="min-h-[58px] cursor-pointer rounded-[18px] border-[3px] border-[rgba(255,239,199,0.16)] bg-[linear-gradient(180deg,#efbb50,#9f621a)] text-[17px] font-extrabold text-[#2e1304] shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_18px_24px_rgba(0,0,0,0.24)] transition hover:brightness-105 active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={busy || !inputRoomCode.trim()}
                 >
                   {busy ? "Joining Room..." : "Join Custom Room"}

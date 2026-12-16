@@ -12,11 +12,11 @@ const avatarMap = {
 const seatLayouts = [
   {
     // 0 — user, bottom center
-    wrapper: "left-1/2 bottom-[14%] z-[24] w-[34%] min-w-[176px] max-w-[246px] -translate-x-1/2 sm:bottom-[10%]",
-    avatarShell: "relative z-[22] mx-auto h-[42px] w-[42px] rounded-full border-[3px] border-[#2dd6cf] bg-[radial-gradient(circle_at_50%_32%,#66f8e0_0%,#1aa8a1_42%,#0d5558_100%)] p-[3px] shadow-[0_0_18px_rgba(74,243,223,0.32)] sm:h-[48px] sm:w-[48px]",
+    wrapper: "left-1/2 bottom-[14%] z-[24] w-[34%] min-w-[176px] max-w-[246px] -translate-x-1/2 sm:bottom-[10%] desktop-landscape:bottom-[19%]",
+    avatarShell: "relative z-[22] mx-auto h-[clamp(40px,14cqw,84px)] w-[clamp(40px,14cqw,84px)] rounded-full border-[3px] border-[#2dd6cf] bg-[radial-gradient(circle_at_50%_32%,#66f8e0_0%,#1aa8a1_42%,#0d5558_100%)] p-[3px] shadow-[0_0_18px_rgba(74,243,223,0.32)] desktop-landscape:h-[clamp(50px,11.5cqh,84px)] desktop-landscape:w-[clamp(50px,11.5cqh,84px)]",
     avatarInner: "rounded-full border-[2px] border-[#f4db9f]",
     label: "relative z-[22] mt-[-10px] mx-auto w-fit min-w-[88px] rounded-[10px] border border-[#e0c97f] bg-[linear-gradient(180deg,#f9df8a_0%,#d3a93e_100%)] px-1.5 pt-0.5 pb-0 text-center text-[#5b3500] shadow-[0_10px_18px_rgba(0,0,0,0.28)]",
-    cardsWrap: "left-1/2 bottom-[-86px] -translate-x-1/2 sm:bottom-[-112px]",
+    cardsWrap: "left-1/2 bottom-[-112px] z-[26] -translate-x-1/2 sm:bottom-[-116px]",
     cardsRow: "flex items-end justify-center",
     overlap: "-ml-4 sm:-ml-5",
     stateWrap: "bottom-[calc(100%+30px)]",
@@ -36,13 +36,13 @@ const seatLayouts = [
   },
   {
     // 1 — left-lower (below the x-axis pair)
-    wrapper: "left-[2%] top-[62%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2",
-    avatarShell: "mx-auto h-[33px] w-[33px] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] sm:h-[37px] sm:w-[37px]",
+    wrapper: "left-[2%] top-[62%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:left-[16%] desktop-landscape:top-[73%] desktop-landscape:bottom-auto",
+    avatarShell: "mx-auto h-[clamp(30px,10.5cqw,62px)] w-[clamp(30px,10.5cqw,62px)] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] desktop-landscape:h-[clamp(40px,9.5cqh,68px)] desktop-landscape:w-[clamp(40px,9.5cqh,68px)]",
     avatarInner: "rounded-full border border-white/55",
     label: "mt-1 mx-auto w-fit min-w-[56px] rounded-[8px] border border-[#d8bd78] bg-[linear-gradient(180deg,#fee58d_0%,#d3a83b_100%)] px-1 py-0 text-center text-[#5b3500] shadow-[0_6px_10px_rgba(0,0,0,0.18)]",
-    cardsWrap: "left-[calc(100%+1px)] top-[50%] -translate-y-1/2",
+    cardsWrap: "left-[calc(100%+1px)] top-[50%] -translate-y-1/2 desktop-landscape:left-[calc(100%+6px)]",
     cardsRow: "flex flex-col items-center",
-    overlap: "-mt-7 sm:-mt-8",
+    overlap: "-mt-7 sm:-mt-8 desktop-landscape:-mt-[2.95rem]",
     stateWrap: "top-[-20px]",
     hiddenCardClass: "",
     hiddenCardStyles: [
@@ -60,13 +60,13 @@ const seatLayouts = [
   },
   {
     // 2 — left-upper (x-axis pair)
-    wrapper: "left-[2%] top-[34%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2",
-    avatarShell: "mx-auto h-[33px] w-[33px] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] sm:h-[37px] sm:w-[37px]",
+    wrapper: "left-[2%] top-[34%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:left-[16%] desktop-landscape:top-[53%] desktop-landscape:bottom-auto",
+    avatarShell: "mx-auto h-[clamp(30px,10.5cqw,62px)] w-[clamp(30px,10.5cqw,62px)] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] desktop-landscape:h-[clamp(40px,9.5cqh,68px)] desktop-landscape:w-[clamp(40px,9.5cqh,68px)]",
     avatarInner: "rounded-full border border-white/55",
     label: "mt-1 mx-auto w-fit min-w-[56px] rounded-[8px] border border-[#d8bd78] bg-[linear-gradient(180deg,#fee58d_0%,#d3a83b_100%)] px-1 py-0 text-center text-[#5b3500] shadow-[0_6px_10px_rgba(0,0,0,0.18)]",
-    cardsWrap: "left-[calc(100%+1px)] top-[50%] -translate-y-1/2",
+    cardsWrap: "left-[calc(100%+1px)] top-[50%] -translate-y-1/2 desktop-landscape:left-[calc(100%+6px)]",
     cardsRow: "flex flex-col items-center",
-    overlap: "-mt-7 sm:-mt-8",
+    overlap: "-mt-7 sm:-mt-8 desktop-landscape:-mt-[2.95rem]",
     stateWrap: "top-[-20px]",
     hiddenCardClass: "",
     hiddenCardStyles: [
@@ -84,13 +84,13 @@ const seatLayouts = [
   },
   {
     // 3 — right-upper (x-axis pair, opposite left-upper)
-    wrapper: "right-[2%] top-[34%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2",
-    avatarShell: "mx-auto h-[33px] w-[33px] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] sm:h-[37px] sm:w-[37px]",
+    wrapper: "right-[2%] top-[34%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:right-[16%] desktop-landscape:top-[53%] desktop-landscape:bottom-auto",
+    avatarShell: "mx-auto h-[clamp(30px,10.5cqw,62px)] w-[clamp(30px,10.5cqw,62px)] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] desktop-landscape:h-[clamp(40px,9.5cqh,68px)] desktop-landscape:w-[clamp(40px,9.5cqh,68px)]",
     avatarInner: "rounded-full border border-white/55",
     label: "mt-1 mx-auto w-fit min-w-[56px] rounded-[8px] border border-[#d8bd78] bg-[linear-gradient(180deg,#fee58d_0%,#d3a83b_100%)] px-1 py-0 text-center text-[#5b3500] shadow-[0_6px_10px_rgba(0,0,0,0.18)]",
-    cardsWrap: "right-[calc(100%+1px)] top-[50%] -translate-y-1/2",
+    cardsWrap: "right-[calc(100%+1px)] top-[50%] -translate-y-1/2 desktop-landscape:right-[calc(100%+6px)]",
     cardsRow: "flex flex-col items-center",
-    overlap: "-mt-7 sm:-mt-8",
+    overlap: "-mt-7 sm:-mt-8 desktop-landscape:-mt-[2.95rem]",
     stateWrap: "top-[-20px]",
     hiddenCardClass: "",
     hiddenCardStyles: [
@@ -108,13 +108,13 @@ const seatLayouts = [
   },
   {
     // 4 — right-lower (below the x-axis pair)
-    wrapper: "right-[2%] top-[62%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2",
-    avatarShell: "mx-auto h-[33px] w-[33px] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] sm:h-[37px] sm:w-[37px]",
+    wrapper: "right-[2%] top-[62%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:right-[16%] desktop-landscape:top-[73%] desktop-landscape:bottom-auto",
+    avatarShell: "mx-auto h-[clamp(30px,10.5cqw,62px)] w-[clamp(30px,10.5cqw,62px)] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] desktop-landscape:h-[clamp(40px,9.5cqh,68px)] desktop-landscape:w-[clamp(40px,9.5cqh,68px)]",
     avatarInner: "rounded-full border border-white/55",
     label: "mt-1 mx-auto w-fit min-w-[56px] rounded-[8px] border border-[#d8bd78] bg-[linear-gradient(180deg,#fee58d_0%,#d3a83b_100%)] px-1 py-0 text-center text-[#5b3500] shadow-[0_6px_10px_rgba(0,0,0,0.18)]",
-    cardsWrap: "right-[calc(100%+1px)] top-[50%] -translate-y-1/2",
+    cardsWrap: "right-[calc(100%+1px)] top-[50%] -translate-y-1/2 desktop-landscape:right-[calc(100%+6px)]",
     cardsRow: "flex flex-col items-center",
-    overlap: "-mt-7 sm:-mt-8",
+    overlap: "-mt-7 sm:-mt-8 desktop-landscape:-mt-[2.95rem]",
     stateWrap: "top-[-20px]",
     hiddenCardClass: "",
     hiddenCardStyles: [
@@ -222,7 +222,7 @@ function getFanCardStyles(count, { compact = false, centered = false } = {}) {
           : 10;
   const lift = compact ? 3 : 10;
   // Distance between card centers when using absolute centered fan.
-  const spacingPx = compact ? 14 : n >= 4 ? 28 : 30;
+  const spacingPx = compact ? 14 : n >= 4 ? 34 : 42;
 
   return Array.from({ length: n }, (_, index) => {
     const t = n === 1 ? 0.5 : index / (n - 1);
@@ -354,17 +354,26 @@ export default function Seat({
   // Opponents keep original left-to-right reveal beside the seat; user gets centered bottom fan.
   const cardsRowClass = cardsRevealed
     ? isUser
-      ? "table-seat__cards-row table-seat__cards-row--fan table-seat__cards-row--user-fan"
-      : "table-seat__cards-row table-seat__cards-row--fan table-seat__cards-row--opponent-ltr flex items-end justify-center"
+      ? "relative h-0 w-0 items-end gap-0"
+      : "flex items-end justify-center gap-0"
     : layout.cardsRow;
   const cardsWrapClass =
     cardsRevealed && isSideSeat
       ? seat.seatIndex <= 2
-        ? "table-seat__cards--opponent-ltr left-[calc(100%-2px)] top-1/2 -translate-y-1/2"
-        : "table-seat__cards--opponent-ltr right-[calc(100%-2px)] top-1/2 -translate-y-1/2"
+        ? "z-[21] left-[calc(100%-2px)] top-1/2 -translate-y-1/2"
+        : "z-[21] right-[calc(100%-2px)] top-1/2 -translate-y-1/2"
       : cardsRevealed && isUser
-        ? "table-seat__cards--user-fan"
+        ? "left-1/2 -bottom-[7.15rem] z-[26] h-0 w-0 transform-none sm:-bottom-[7.35rem] desktop-landscape:-bottom-[6.85rem]"
         : layout.cardsWrap;
+  const dealingShiftClass = isDealing
+    ? cardsToRender.length === 1
+      ? "-translate-y-[2px]"
+      : cardsToRender.length === 2
+        ? "-translate-y-[3px]"
+        : cardsToRender.length === 3
+          ? "-translate-y-[4px]"
+          : ""
+    : "";
   const seatState = seat.packed ? "PACK" : seat.seen ? "SEEN" : "BLIND";
   const sideShowStatus = sideShowResult
     ? sideShowResult.winnerId === seat.id
@@ -406,9 +415,7 @@ export default function Seat({
       }}
       data-seat-id={seat.id || seat.playerId}
       data-seat-index={seat.seatIndex}
-      className={`table-seat table-seat--index-${seat.seatIndex} absolute ${layout.wrapper} ${
-        isUser ? "table-seat--user" : "table-seat--opponent"
-      }`}
+      className={`absolute ${layout.wrapper}`}
     >
       <div className="relative">
         <div
@@ -417,9 +424,7 @@ export default function Seat({
               registerCardAnchor(seat.id, node);
             }
           }}
-          className={`table-seat__cards absolute z-[20] ${cardsWrapClass} ${isDealing ? "is-dealing" : ""} ${
-            cardsRevealed ? "is-revealed" : ""
-          }`}
+          className={`absolute z-[20] ${cardsWrapClass} ${isDealing || cardsRevealed ? "overflow-visible" : ""}`}
           data-card-count={cardsToRender.length}
         >
           <div className={cardsRowClass}>
@@ -436,19 +441,29 @@ export default function Seat({
                     : card.displayType === "public" || card.displayType === "flipper"
                       ? revealedCardStyles[Math.min(index, revealedCardStyles.length - 1)]
                       : undefined;
+              const opponentLtrOverlap =
+                index === 0
+                  ? "ml-0"
+                  : cardsToRender.length >= 4
+                    ? "-ml-[0.9rem] sm:-ml-[0.95rem] desktop-landscape:-ml-[1.45rem]"
+                    : "-ml-[0.78rem] sm:-ml-[0.95rem] desktop-landscape:-ml-[1.1rem]";
 
               return (
               <div
                 key={card.renderKey || `${seat.id}-${index}`}
-                className={`table-seat__dealt-card ${
+                className={[
+                  "origin-center motion-safe:animate-[seat-card-land_220ms_cubic-bezier(0.22,0.86,0.3,1)]",
+                  cardsRevealed ? "shrink-0" : "",
                   cardsRevealed
                     ? isUser
-                      ? "table-seat__dealt-card--fan table-seat__dealt-card--user-fan"
-                      : "table-seat__dealt-card--fan table-seat__dealt-card--opponent-ltr"
+                      ? "absolute w-max [&>*]:origin-[50%_100%] [&>*]:shadow-[0_10px_18px_rgba(0,0,0,0.28),inset_0_2px_0_rgba(255,255,255,0.18)]"
+                      : `${opponentLtrOverlap} [&>*]:origin-[50%_100%] [&>*]:shadow-[0_10px_18px_rgba(0,0,0,0.28),inset_0_2px_0_rgba(255,255,255,0.18)]`
                     : index === 0
                       ? ""
-                      : layout.overlap
-                } ${card.cardAccent === "flipper" && !cardsRevealed ? "ml-1.5 sm:ml-2" : ""}`}
+                      : layout.overlap,
+                  dealingShiftClass,
+                  card.cardAccent === "flipper" && !cardsRevealed ? "ml-1.5 sm:ml-2" : "",
+                ].filter(Boolean).join(" ")}
                 style={
                   cardsRevealed && isUser && fanStyle
                     ? {
@@ -465,6 +480,7 @@ export default function Seat({
                   card={card}
                   revealed={card.displayType === "public" || card.displayType === "flipper" || (hasVisibleCards && shouldRevealCards)}
                   compact={!isUser}
+                  sizeVariant={isUser ? "default" : "opponent"}
                   className={
                     card.hidden
                       ? layout.hiddenCardClass
@@ -492,7 +508,7 @@ export default function Seat({
           </div>
         </div>
 
-        <div className={`table-seat__avatar ${layout.avatarShell} relative`}>
+        <div className={`${layout.avatarShell} relative`}>
           {seat.isTurn ? (
             <TurnClock
               turnClock={turnClock}
@@ -537,18 +553,18 @@ export default function Seat({
 
         {actionNotice ? (
           <div
-            className={`table-seat__action-notice absolute left-1/2 z-[30] -translate-x-1/2 ${
+            className={`absolute left-1/2 z-[30] -translate-x-1/2 ${
               isUser ? "bottom-[calc(100%+8px)]" : "bottom-[calc(100%+6px)]"
             }`}
           >
-            <div className="whitespace-nowrap rounded-full border border-[#43d8cc]/35 bg-[linear-gradient(180deg,rgba(8,52,56,0.96),rgba(4,24,27,0.98))] px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.12em] text-[#abfff5] shadow-[0_8px_16px_rgba(0,0,0,0.28)] sm:text-[9px]">
+            <div className="whitespace-nowrap rounded-full border border-[#ffe888]/35 bg-black/92 px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.12em] text-[#fff2be] shadow-[0_8px_16px_rgba(0,0,0,0.45)] sm:text-[9px]">
               {actionNotice}
             </div>
           </div>
         ) : null}
 
-        {seat.seen && !seat.packed && !isUser ? (
-          <div className="absolute left-1/2 top-[-10px] z-[26] -translate-x-1/2 rounded-full border border-[#fff0bc]/22 bg-[rgba(9,35,39,0.86)] px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-[#fff2be]">
+        {seat.seen && !seat.packed && !isUser && actionNotice !== "SEEN" ? (
+          <div className="absolute left-1/2 top-[-10px] z-[26] -translate-x-1/2 rounded-full border border-[#ffe888]/30 bg-black/92 px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-[#fff2be]">
             Seen
           </div>
         ) : null}

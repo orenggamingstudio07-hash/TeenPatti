@@ -12,11 +12,15 @@ internal enum class OperationsGameType(
     val code: String,
     val ttype: Int,
 ) {
+    BET("bet", 1),
+    WIN("win", 1),
     SPIN("spin", 1),
     FREESPIN("freespin", 1),
     BONUS("bonus", 1),
     GAMBLE("gamble", 1),
     GAMBLE_COLLECT("gamble_collect", 1),
+    TIP("tip", 1),
+    COMMISSION("commission", 1),
     REFUND("refund", 2),
     ;
 

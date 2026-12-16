@@ -1033,8 +1033,9 @@ internal class RoundTableService(
         clearTimers()
         round.status = "complete"
         round.settledAt = null
+        val showdownPauseMs = remainingSideShowShowdownMs(round)
         round.nextRoundDecisionExpiresAt =
-            clockProvider.isoFromMillis(clockProvider.now().toEpochMilli() + NEXT_ROUND_DECISION_WINDOW_MS)
+            clockProvider.isoFromMillis(clockProvider.now().toEpochMilli() + NEXT_ROUND_DECISION_WINDOW_MS + showdownPauseMs)
         val hand = Engine.evaluateSeatHand(winner, round, config)
         val settlement = calculateSettlement(round, winner, 0)
         Engine.validateSettlementConsistency(round, settlement)
@@ -1361,12 +1362,16 @@ internal class RoundTableService(
         val requesterIndex = indexOfSeat(round, pending.requesterId)
         val requester = round.seats[requesterIndex]
         val target = round.seats[actorIndex]
+        val requesterEval = Engine.evaluateSeatHand(requester, round, config)
+        val targetEval = Engine.evaluateSeatHand(target, round, config)
         val loser = if (Engine.compareSeatHands(requester, target, round, config) <= 0) requester else target
         val winner = if (loser.id == requester.id) target else requester
+        val nowMs = clockProvider.now().toEpochMilli()
+        val nowIso = clockProvider.isoFromMillis(nowMs)
         loser.eliminatedBySideshow = true
         loser.packed = true
-        loser.lastAction = LastAction("sideshow-loss", 0, clockProvider.nowIso())
-        winner.lastAction = LastAction("sideshow-accepted", 0, clockProvider.nowIso())
+        loser.lastAction = LastAction("sideshow-loss", 0, nowIso)
+        winner.lastAction = LastAction("sideshow-accepted", 0, nowIso)
         round.pendingSideShow = null
         val result = SideShowResult()
         result.requesterId = requester.id
@@ -1376,16 +1381,21 @@ internal class RoundTableService(
         result.loserId = loser.id
         result.winnerId = winner.id
         result.status = "accepted"
-        result.resolvedAt = clockProvider.nowIso()
+        result.resolvedAt = nowIso
+        result.showdownEndsAt = clockProvider.isoFromMillis(nowMs + SIDE_SHOW_SHOWDOWN_MS)
         result.visibleToPlayerIds = mutableListOf(requester.id, target.id)
         val requesterReveal = SideShowSeatReveal()
         requesterReveal.playerId = requester.id
         requesterReveal.playerName = requester.name
+        requesterReveal.avatar = requester.avatar
+        requesterReveal.handLabel = requesterEval.label
         requesterReveal.cards = requester.cards.toMutableList()
         requesterReveal.flipperCard = resolveFlipperCard(requester)
         val targetReveal = SideShowSeatReveal()
         targetReveal.playerId = target.id
         targetReveal.playerName = target.name
+        targetReveal.avatar = target.avatar
+        targetReveal.handLabel = targetEval.label
         targetReveal.cards = target.cards.toMutableList()
         targetReveal.flipperCard = resolveFlipperCard(target)
         result.reveals = mutableListOf(requesterReveal, targetReveal)
@@ -1491,9 +1501,10 @@ internal class RoundTableService(
             return
         }
         val now = clockProvider.now().toEpochMilli()
+        val showdownPauseMs = if (preserveExistingDeadline) 0L else remainingSideShowShowdownMs(round)
         val existingStart = round.turnStartedAt?.let { Instant.parse(it).toEpochMilli() }
         val existingDeadline = round.turnDeadlineAt?.let { Instant.parse(it).toEpochMilli() }
-        val startMs = if (preserveExistingDeadline && existingStart != null) existingStart else now
+        val startMs = if (preserveExistingDeadline && existingStart != null) existingStart else now + showdownPauseMs
         val deadlineMs = if (preserveExistingDeadline && existingDeadline != null) existingDeadline else startMs + config.turnDurationMs
         val remainingMs = maxOf(0L, deadlineMs - now)
         round.turnDurationMs = config.turnDurationMs
@@ -1583,7 +1594,7 @@ internal class RoundTableService(
         if (!activeSeat.isBot) {
             return
         }
-        val delayMs = randomDelay()
+        val delayMs = remainingSideShowShowdownMs(round) + randomDelay()
         logTimerScheduled("bot_action", delayMs, round)
         val task =
             scheduler.schedule(delayMs) {
@@ -1707,6 +1718,11 @@ internal class RoundTableService(
 
     private fun useExpertPublicBotPolicy(): Boolean = tableType == "public_table" && config.botDecisionMode == "expert_public"
 
+    private fun remainingSideShowShowdownMs(round: RoundState): Long {
+        val endsAt = round.recentSideShowResult?.showdownEndsAt ?: return 0L
+        return maxOf(0L, Instant.parse(endsAt).toEpochMilli() - clockProvider.now().toEpochMilli())
+    }
+
     private fun clearExpiredSideShowResult(round: RoundState) {
         val result = round.recentSideShowResult ?: return
         val resolvedAt = Instant.parse(result.resolvedAt).toEpochMilli()
@@ -1753,11 +1769,16 @@ internal class RoundTableService(
         payload["winnerId"] = result.winnerId
         payload["status"] = result.status
         payload["resolvedAt"] = result.resolvedAt
+        payload["showdownEndsAt"] = result.showdownEndsAt
+        payload["showdownDurationMs"] = SIDE_SHOW_SHOWDOWN_MS
+        payload["viewerIsParticipant"] = true
         payload["reveals"] =
             result.reveals.map { reveal ->
                 mapOf(
                     "playerId" to reveal.playerId,
                     "playerName" to reveal.playerName,
+                    "avatar" to reveal.avatar,
+                    "handLabel" to reveal.handLabel,
                     "cards" to reveal.cards,
                     "flipperCard" to reveal.flipperCard,
                 )
@@ -1873,7 +1894,8 @@ internal class RoundTableService(
     private companion object {
         const val ROUND_START_COUNTDOWN_MS = 5_000L
         const val DEALING_ANIMATION_MS = 1_800L
-        const val SIDE_SHOW_RESULT_TTL_MS = 10_000L
+        const val SIDE_SHOW_SHOWDOWN_MS = 10_000L
+        const val SIDE_SHOW_RESULT_TTL_MS = 15_000L
         const val NEXT_ROUND_DECISION_WINDOW_MS = 15_000L
         const val AGGREGATE_LEASE_DURATION_MS = 30_000L
     }

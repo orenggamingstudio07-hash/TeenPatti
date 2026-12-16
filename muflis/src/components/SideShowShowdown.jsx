@@ -3,20 +3,20 @@ import Image from "./AppImage";
 import PlayingCard from "./PlayingCard";
 
 const AVATAR_MAP = {
-  you: "/newAssets/avatars/avatar1.png",
-  raj: "/newAssets/avatars/avatar2.png",
-  captain: "/newAssets/avatars/avatar3.png",
-  maya: "/newAssets/avatars/avatar4.png",
-  ace: "/newAssets/avatars/avatar5.png",
+  you: "/newAssets/avatars/avatar1.webp",
+  raj: "/newAssets/avatars/avatar2.webp",
+  captain: "/newAssets/avatars/avatar3.webp",
+  maya: "/newAssets/avatars/avatar4.webp",
+  ace: "/newAssets/avatars/avatar5.webp",
 };
 
 const FALLBACK_AVATARS = [
-  "/newAssets/avatars/avatar1.png",
-  "/newAssets/avatars/avatar2.png",
-  "/newAssets/avatars/avatar3.png",
-  "/newAssets/avatars/avatar4.png",
-  "/newAssets/avatars/avatar5.png",
-  "/newAssets/avatars/avatar6.png",
+  "/newAssets/avatars/avatar1.webp",
+  "/newAssets/avatars/avatar2.webp",
+  "/newAssets/avatars/avatar3.webp",
+  "/newAssets/avatars/avatar4.webp",
+  "/newAssets/avatars/avatar5.webp",
+  "/newAssets/avatars/avatar6.webp",
 ];
 
 function cleanPlayerName(name) {

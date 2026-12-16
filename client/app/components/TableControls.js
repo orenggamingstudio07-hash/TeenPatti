@@ -88,7 +88,7 @@ function StakeDisplay({ amount, compact = false }) {
       ].join(" ")}
     >
       <Image
-        src="/newAssets/chip.png"
+        src="/newAssets/chip.webp"
         alt=""
         width={22}
         height={20}
@@ -152,7 +152,7 @@ function RaiseStakeButton({ label, amount, selected, onClick, disabled, busy }) 
         {label}
       </span>
       <Image
-        src="/newAssets/chip.png"
+        src="/newAssets/chip.webp"
         alt=""
         width={14}
         height={13}

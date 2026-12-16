@@ -194,7 +194,7 @@ function CustomRoomModalDialog({
                     <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#ffe46d]/40 bg-gradient-to-br from-[#ffd973]/25 to-black/70 text-lg">
                       {p.avatar ? (
                         <Image
-                          src={p.avatar === "you" ? "/newAssets/avatars/avatar2.png" : "/newAssets/avatars/avatar1.png"}
+                          src={p.avatar === "you" ? "/newAssets/avatars/avatar2.webp" : "/newAssets/avatars/avatar1.webp"}
                           alt=""
                           width={32}
                           height={32}

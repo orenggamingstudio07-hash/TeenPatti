@@ -45,20 +45,24 @@ export default function TableCelebration({ title, subtitle = "", tone = "win" })
       <div
         className={`absolute inset-0 bg-[radial-gradient(ellipse_at_50%_28%,rgba(255,210,90,0.28)_0%,rgba(0,0,0,0.18)_42%,rgba(0,0,0,0.45)_100%)] ${veilAnim}`}
       />
-      <div
-        className={`absolute left-1/2 top-[36%] h-[min(88vw,560px)] w-[min(88vw,560px)] -translate-x-1/2 -translate-y-1/2 scale-[0.4] rounded-full ${burstBg} ${burstAnim}`}
-      />
-      <div
-        className={`absolute left-1/2 top-[22%] z-[2] flex min-w-[min(78vw,280px)] -translate-x-1/2 -translate-y-[12px] scale-[0.86] flex-col items-center gap-2 rounded-[24px] border px-7 py-[18px] opacity-0 ${bannerTone}`}
-      >
-        <strong className={`text-[clamp(28px,6vw,44px)] font-black uppercase tracking-[0.14em] ${titleTone}`}>
-          {title}
-        </strong>
-        {subtitle ? (
-          <span className="text-[clamp(15px,3.2vw,20px)] font-extrabold tracking-[0.08em] text-[#fff4d0]">
-            {subtitle}
-          </span>
-        ) : null}
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div
+          className={`h-[min(88vw,560px)] w-[min(88vw,560px)] rounded-full ${burstBg} ${burstAnim}`}
+        />
+      </div>
+      <div className="absolute inset-x-0 top-[22%] z-[2] flex justify-center px-4">
+        <div
+          className={`flex min-w-[min(78vw,280px)] flex-col items-center gap-2 rounded-[24px] border px-7 py-[18px] text-center opacity-0 ${bannerTone}`}
+        >
+          <strong className={`text-[clamp(28px,6vw,44px)] font-black uppercase tracking-[0.14em] ${titleTone}`}>
+            {title}
+          </strong>
+          {subtitle ? (
+            <span className="text-[clamp(15px,3.2vw,20px)] font-extrabold tracking-[0.08em] text-[#fff4d0]">
+              {subtitle}
+            </span>
+          ) : null}
+        </div>
       </div>
       {Array.from({ length: 36 }, (_, index) => (
         <span

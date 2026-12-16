@@ -558,7 +558,7 @@ function PublicTableJoiningScreen({ message, mode = "matchmaking", onExitLobby }
                 <div className="absolute inset-[14%] z-[3] flex flex-col items-center justify-center gap-1 rounded-full border border-[rgba(255,220,170,0.18)] bg-[radial-gradient(circle_at_50%_30%,rgba(255,90,74,0.2),transparent_55%),linear-gradient(160deg,rgba(90,14,22,0.95),rgba(28,6,10,0.98))] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-12px_24px_rgba(0,0,0,0.28),0_16px_36px_rgba(0,0,0,0.4)]">
                   <span className="mb-0.5 flex h-[clamp(26px,5.8vw,36px)] items-center justify-center" aria-hidden="true">
                     <Image
-                      src="/newAssets/bg-remo-cards-Photoroom.png"
+                      src="/newAssets/bg-remo-cards-Photoroom.webp"
                       alt=""
                       width={52}
                       height={48}
@@ -646,7 +646,7 @@ function HomeHeaderIcon({ type }) {
 
   return (
       <Image
-        src="/newAssets/settingsButton.png"
+        src="/newAssets/settingsButton.webp"
         alt=""
         width={30}
         height={30}
@@ -1817,7 +1817,7 @@ export default function GameClient({
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="relative grid h-11 w-11 flex-none place-items-center overflow-hidden rounded-full border-2 border-[#ffd978] bg-[#400812] shadow-[0_0_16px_rgba(255,204,88,0.35)]">
                       <Image
-                        src="/newAssets/avatars/avatar1.png"
+                        src="/newAssets/avatars/avatar1.webp"
                         alt={`${displayedUsername} avatar`}
                         width={44}
                         height={44}
@@ -1880,7 +1880,7 @@ export default function GameClient({
                       aria-label={`Wallet balance ${walletBalanceLabel}`}
                     >
                       <Image
-                        src="/newAssets/chip.png"
+                        src="/newAssets/chip.webp"
                         alt=""
                         width={22}
                         height={22}

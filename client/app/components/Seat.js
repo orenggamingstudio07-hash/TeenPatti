@@ -2,21 +2,21 @@ import Image from "next/image";
 import PlayingCard from "./PlayingCard";
 
 const avatarMap = {
-  you: "/newAssets/avatars/avatar1.png",
-  raj: "/newAssets/avatars/avatar2.png",
-  captain: "/newAssets/avatars/avatar3.png",
-  maya: "/newAssets/avatars/avatar4.png",
-  ace: "/newAssets/avatars/avatar5.png"
+  you: "/newAssets/avatars/avatar1.webp",
+  raj: "/newAssets/avatars/avatar2.webp",
+  captain: "/newAssets/avatars/avatar3.webp",
+  maya: "/newAssets/avatars/avatar4.webp",
+  ace: "/newAssets/avatars/avatar5.webp"
 };
 
 const seatLayouts = [
   {
     // 0 — user, bottom center
-    wrapper: "left-1/2 bottom-[14%] z-[24] w-[34%] min-w-[176px] max-w-[246px] -translate-x-1/2 sm:bottom-[10%] desktop-landscape:bottom-[19%]",
-    avatarShell: "relative z-[22] mx-auto h-[clamp(40px,14cqw,84px)] w-[clamp(40px,14cqw,84px)] rounded-full border-[3px] border-[#2dd6cf] bg-[radial-gradient(circle_at_50%_32%,#66f8e0_0%,#1aa8a1_42%,#0d5558_100%)] p-[3px] shadow-[0_0_18px_rgba(74,243,223,0.32)] desktop-landscape:h-[clamp(50px,11.5cqh,84px)] desktop-landscape:w-[clamp(50px,11.5cqh,84px)]",
+    wrapper: "left-1/2 bottom-[14%] z-[24] w-[34%] min-w-[176px] max-w-[246px] -translate-x-1/2 sm:bottom-[10%] desktop-landscape:bottom-[20%]!",
+    avatarShell: "relative z-[22] mx-auto h-[clamp(40px,14cqw,84px)] w-[clamp(40px,14cqw,84px)] rounded-full border-[3px] border-[#2dd6cf] bg-[radial-gradient(circle_at_50%_32%,#66f8e0_0%,#1aa8a1_42%,#0d5558_100%)] p-[3px] shadow-[0_0_18px_rgba(74,243,223,0.32)] desktop-landscape:h-[clamp(50px,10.5cqh,80px)] desktop-landscape:w-[clamp(50px,10.5cqh,80px)]",
     avatarInner: "rounded-full border-[2px] border-[#f4db9f]",
     label: "relative z-[22] mt-[-10px] mx-auto w-fit min-w-[88px] rounded-[10px] border border-[#e0c97f] bg-[linear-gradient(180deg,#f9df8a_0%,#d3a93e_100%)] px-1.5 pt-0.5 pb-0 text-center text-[#5b3500] shadow-[0_10px_18px_rgba(0,0,0,0.28)]",
-    cardsWrap: "left-1/2 bottom-[-112px] z-[26] -translate-x-1/2 sm:bottom-[-116px]",
+    cardsWrap: "left-1/2 bottom-[-112px] z-[26] -translate-x-1/2 sm:bottom-[-116px] desktop-landscape:bottom-[-102px]!",
     cardsRow: "flex items-end justify-center",
     overlap: "-ml-4 sm:-ml-5",
     stateWrap: "bottom-[calc(100%+30px)]",
@@ -36,7 +36,7 @@ const seatLayouts = [
   },
   {
     // 1 — left-lower (below the x-axis pair)
-    wrapper: "left-[2%] top-[62%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:left-[16%] desktop-landscape:top-[73%] desktop-landscape:bottom-auto",
+    wrapper: "left-[2%] top-[62%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:left-[10%] desktop-landscape:top-[74%] desktop-landscape:w-[112px] desktop-landscape:bottom-auto",
     avatarShell: "mx-auto h-[clamp(30px,10.5cqw,62px)] w-[clamp(30px,10.5cqw,62px)] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] desktop-landscape:h-[clamp(40px,9.5cqh,68px)] desktop-landscape:w-[clamp(40px,9.5cqh,68px)]",
     avatarInner: "rounded-full border border-white/55",
     label: "mt-1 mx-auto w-fit min-w-[56px] rounded-[8px] border border-[#d8bd78] bg-[linear-gradient(180deg,#fee58d_0%,#d3a83b_100%)] px-1 py-0 text-center text-[#5b3500] shadow-[0_6px_10px_rgba(0,0,0,0.18)]",
@@ -60,7 +60,7 @@ const seatLayouts = [
   },
   {
     // 2 — left-upper (x-axis pair)
-    wrapper: "left-[2%] top-[34%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:left-[16%] desktop-landscape:top-[53%] desktop-landscape:bottom-auto",
+    wrapper: "left-[2%] top-[34%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:left-[10%] desktop-landscape:top-[53%] desktop-landscape:w-[112px] desktop-landscape:bottom-auto",
     avatarShell: "mx-auto h-[clamp(30px,10.5cqw,62px)] w-[clamp(30px,10.5cqw,62px)] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] desktop-landscape:h-[clamp(40px,9.5cqh,68px)] desktop-landscape:w-[clamp(40px,9.5cqh,68px)]",
     avatarInner: "rounded-full border border-white/55",
     label: "mt-1 mx-auto w-fit min-w-[56px] rounded-[8px] border border-[#d8bd78] bg-[linear-gradient(180deg,#fee58d_0%,#d3a83b_100%)] px-1 py-0 text-center text-[#5b3500] shadow-[0_6px_10px_rgba(0,0,0,0.18)]",
@@ -84,7 +84,7 @@ const seatLayouts = [
   },
   {
     // 3 — right-upper (x-axis pair, opposite left-upper)
-    wrapper: "right-[2%] top-[34%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:right-[16%] desktop-landscape:top-[53%] desktop-landscape:bottom-auto",
+    wrapper: "right-[2%] top-[34%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:right-[10%] desktop-landscape:top-[53%] desktop-landscape:w-[112px] desktop-landscape:bottom-auto",
     avatarShell: "mx-auto h-[clamp(30px,10.5cqw,62px)] w-[clamp(30px,10.5cqw,62px)] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] desktop-landscape:h-[clamp(40px,9.5cqh,68px)] desktop-landscape:w-[clamp(40px,9.5cqh,68px)]",
     avatarInner: "rounded-full border border-white/55",
     label: "mt-1 mx-auto w-fit min-w-[56px] rounded-[8px] border border-[#d8bd78] bg-[linear-gradient(180deg,#fee58d_0%,#d3a83b_100%)] px-1 py-0 text-center text-[#5b3500] shadow-[0_6px_10px_rgba(0,0,0,0.18)]",
@@ -108,7 +108,7 @@ const seatLayouts = [
   },
   {
     // 4 — right-lower (below the x-axis pair)
-    wrapper: "right-[2%] top-[62%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:right-[16%] desktop-landscape:top-[73%] desktop-landscape:bottom-auto",
+    wrapper: "right-[2%] top-[62%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:right-[10%] desktop-landscape:top-[74%] desktop-landscape:w-[112px] desktop-landscape:bottom-auto",
     avatarShell: "mx-auto h-[clamp(30px,10.5cqw,62px)] w-[clamp(30px,10.5cqw,62px)] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] desktop-landscape:h-[clamp(40px,9.5cqh,68px)] desktop-landscape:w-[clamp(40px,9.5cqh,68px)]",
     avatarInner: "rounded-full border border-white/55",
     label: "mt-1 mx-auto w-fit min-w-[56px] rounded-[8px] border border-[#d8bd78] bg-[linear-gradient(180deg,#fee58d_0%,#d3a83b_100%)] px-1 py-0 text-center text-[#5b3500] shadow-[0_6px_10px_rgba(0,0,0,0.18)]",
@@ -134,12 +134,12 @@ const seatLayouts = [
 
 function getAvatarImage(avatar, seatIndex) {
   const fallback = [
-    "/newAssets/avatars/avatar1.png",
-    "/newAssets/avatars/avatar2.png",
-    "/newAssets/avatars/avatar3.png",
-    "/newAssets/avatars/avatar4.png",
-    "/newAssets/avatars/avatar5.png",
-    "/newAssets/avatars/avatar6.png"
+    "/newAssets/avatars/avatar1.webp",
+    "/newAssets/avatars/avatar2.webp",
+    "/newAssets/avatars/avatar3.webp",
+    "/newAssets/avatars/avatar4.webp",
+    "/newAssets/avatars/avatar5.webp",
+    "/newAssets/avatars/avatar6.webp"
   ];
 
   return avatarMap[avatar] || fallback[seatIndex % fallback.length];
@@ -360,10 +360,10 @@ export default function Seat({
   const cardsWrapClass =
     cardsRevealed && isSideSeat
       ? seat.seatIndex <= 2
-        ? "z-[21] left-[calc(100%-2px)] top-1/2 -translate-y-1/2"
-        : "z-[21] right-[calc(100%-2px)] top-1/2 -translate-y-1/2"
+        ? "z-[21] left-[calc(100%-2px)] top-1/2 -translate-y-1/2 desktop-landscape:left-[calc(100%+6px)]"
+        : "z-[21] right-[calc(100%-2px)] top-1/2 -translate-y-1/2 desktop-landscape:right-[calc(100%+6px)]"
       : cardsRevealed && isUser
-        ? "left-1/2 -bottom-[7.15rem] z-[26] h-0 w-0 transform-none sm:-bottom-[7.35rem] desktop-landscape:-bottom-[6.85rem]"
+        ? "left-1/2 -bottom-[7.15rem] z-[26] h-0 w-0 transform-none sm:-bottom-[7.35rem] desktop-landscape:-bottom-[6.35rem]!"
         : layout.cardsWrap;
   const dealingShiftClass = isDealing
     ? cardsToRender.length === 1
@@ -508,7 +508,11 @@ export default function Seat({
           </div>
         </div>
 
-        <div className={`${layout.avatarShell} relative`}>
+        <div
+          data-seat-avatar={seat.id || seat.playerId}
+          data-seat-avatar-index={seat.seatIndex}
+          className={`${layout.avatarShell} relative`}
+        >
           {seat.isTurn ? (
             <TurnClock
               turnClock={turnClock}

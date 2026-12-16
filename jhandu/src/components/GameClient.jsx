@@ -529,7 +529,7 @@ function PublicTableJoiningScreen({ message, mode = "matchmaking", onExitLobby }
                 <div className="absolute inset-[14%] z-[3] flex flex-col items-center justify-center gap-1 rounded-full border border-[rgba(255,220,170,0.18)] bg-[radial-gradient(circle_at_50%_30%,rgba(255,90,74,0.2),transparent_55%),linear-gradient(160deg,rgba(90,14,22,0.95),rgba(28,6,10,0.98))] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-12px_24px_rgba(0,0,0,0.28),0_16px_36px_rgba(0,0,0,0.4)]">
                   <span className="mb-0.5 flex h-[clamp(26px,5.8vw,36px)] items-center justify-center" aria-hidden="true">
                     <Image
-                      src="/newAssets/bg-remo-cards-Photoroom.png"
+                      src="/newAssets/bg-remo-cards-Photoroom.webp"
                       alt=""
                       width={52}
                       height={48}
@@ -596,7 +596,7 @@ function AceFan() {
   return (
     <span className="relative z-[1] grid place-items-center" aria-hidden="true">
       <Image
-        src="/newAssets/bg-remo-cards-Photoroom.png"
+        src="/newAssets/bg-remo-cards-Photoroom.webp"
         alt=""
         width={132}
         height={124}
@@ -1592,7 +1592,7 @@ export default function GameClient({
               <header className="relative z-[6] flex flex-none items-center gap-[clamp(8px,2vw,14px)] px-[clamp(12px,3.5vw,36px)] pb-1.5 pt-[max(10px,env(safe-area-inset-top))] short-screen:pb-1 short-screen:pt-[max(6px,env(safe-area-inset-top))]">
                 <span className="relative grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-full border-2 border-[rgba(240,190,80,0.85)] bg-[linear-gradient(160deg,#6b1420,#2a060c)] shadow-[0_6px_16px_rgba(0,0,0,0.4)] short-screen:h-[42px] short-screen:w-[42px]">
                   <Image
-                    src="/newAssets/avatars/avatar1.png"
+                    src="/newAssets/avatars/avatar1.webp"
                     alt="Player avatar"
                     width={52}
                     height={52}
@@ -1610,7 +1610,7 @@ export default function GameClient({
                   <div className="flex min-w-0 flex-none items-center justify-end gap-2.5 px-1">
                     <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[rgba(255,210,130,0.28)] bg-[rgba(12,2,5,0.55)] py-1.5 pl-2 pr-3 shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)]">
                       <Image
-                        src="/newAssets/chip.png"
+                        src="/newAssets/chip.webp"
                         alt=""
                         width={24}
                         height={22}

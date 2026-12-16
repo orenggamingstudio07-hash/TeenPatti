@@ -171,7 +171,7 @@ function ChipBalanceDisplay({ chipBalance, currency = "INR", lang = "en" }) {
       <div className="absolute inset-y-[3px] left-[10px] right-0 rounded-full border border-white/15 bg-black shadow-[0_10px_18px_rgba(0,0,0,0.45)] sm:inset-y-[4px] sm:left-[14px] sm:shadow-[0_12px_22px_rgba(0,0,0,0.5)]" />
       <div className="relative z-[1] mr-[-4px] flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border border-white/15 bg-black shadow-[0_8px_14px_rgba(0,0,0,0.45)] sm:mr-[-5px] sm:h-[32px] sm:w-[32px]">
         <Image
-          src="/newAssets/chip.png"
+          src="/newAssets/chip.webp"
           alt=""
           width={32}
           height={29}
@@ -399,13 +399,6 @@ export default function CasinoTable({
     if (!fromSeatId) {
       return null;
     }
-    const map = seatAnchorRef.current;
-    if (map.has(fromSeatId)) {
-      const node = map.get(fromSeatId);
-      if (node && typeof document !== "undefined" && document.body.contains(node)) {
-        return node;
-      }
-    }
     const seats = tableSeatsRef.current || [];
     const seatIdStr = String(fromSeatId).toLowerCase();
     const match = seats.find((s) => {
@@ -421,6 +414,24 @@ export default function CasinoTable({
         (sPlayerId && (sPlayerId.includes(seatIdStr) || seatIdStr.includes(sPlayerId)))
       );
     });
+
+    if (typeof document !== "undefined" && surfaceRef.current) {
+      const avatarNode =
+        surfaceRef.current.querySelector(`[data-seat-avatar="${fromSeatId}"]`) ||
+        (match ? surfaceRef.current.querySelector(`[data-seat-avatar="${match.id || match.playerId}"]`) : null) ||
+        (match ? surfaceRef.current.querySelector(`[data-seat-avatar-index="${match.seatIndex}"]`) : null);
+      if (avatarNode) {
+        return avatarNode;
+      }
+    }
+
+    const map = seatAnchorRef.current;
+    if (map.has(fromSeatId)) {
+      const node = map.get(fromSeatId);
+      if (node && typeof document !== "undefined" && document.body.contains(node)) {
+        return node;
+      }
+    }
 
     if (match) {
       const candidates = [
@@ -772,7 +783,7 @@ export default function CasinoTable({
 
       const surface = surfaceRef.current;
       const potNode = potRef.current;
-      const winnerNode = seatAnchorRef.current.get(result.winnerId);
+      const winnerNode = findSeatAnchorNode(result.winnerId);
 
       if (!surface || !potNode || !winnerNode) {
         if (attempt < 40) {
@@ -1109,7 +1120,7 @@ export default function CasinoTable({
     <section className="relative h-dvh overflow-hidden bg-black text-white">
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         <Image
-          src="/newAssets/table_desktop.png"
+          src="/newAssets/table_desktop_v2.webp"
           alt=""
           fill
           priority
@@ -1135,7 +1146,7 @@ export default function CasinoTable({
                     active={settingsOpen}
                   >
                     <Image
-                      src="/newAssets/settingsButton.png"
+                      src="/newAssets/settingsButton.webp"
                       alt=""
                       width={22}
                       height={22}
@@ -1217,29 +1228,31 @@ export default function CasinoTable({
           </div>
 
           <div className="relative mx-auto -mt-[var(--board-lift)] flex min-h-0 w-full flex-auto items-stretch justify-center desktop-landscape:mt-0 desktop-landscape:h-[var(--board-avail-h)] desktop-landscape:items-center">
-          <div className="relative mx-auto aspect-auto h-[var(--board-avail-h)] max-h-[var(--board-avail-h)] min-h-[min(var(--board-avail-h),280px)] w-[min(100%,var(--board-max))] max-w-full desktop-landscape:aspect-[2/1] desktop-landscape:h-[min(var(--board-avail-h),calc(100vw/2))] desktop-landscape:min-h-0 desktop-landscape:w-[min(100vw,calc(var(--board-avail-h)*2))] desktop-landscape:flex-none desktop-landscape:shadow-[0_0_70px_rgba(0,0,0,0.72)]">
+          <div className="relative mx-auto aspect-auto h-[var(--board-avail-h)] max-h-[var(--board-avail-h)] min-h-[min(var(--board-avail-h),280px)] w-[min(100%,var(--board-max))] max-w-full desktop-landscape:aspect-[16/9] desktop-landscape:h-[min(var(--board-avail-h),calc(100vw*9/16))] desktop-landscape:min-h-0 desktop-landscape:w-[min(100vw,calc(var(--board-avail-h)*16/9))] desktop-landscape:flex-none desktop-landscape:rounded-[28px] desktop-landscape:shadow-[0_0_70px_rgba(0,0,0,0.72)]">
             <div ref={surfaceRef} className="relative aspect-auto h-full w-full [container-type:size]">
               <Image
-                src="/newAssets/portraitTable.png"
+                src="/newAssets/portraitTable.webp"
                 alt="Teen Patti table"
                 fill
-                className="object-fill drop-shadow-[0_30px_50px_rgba(0,0,0,0.46)] desktop-landscape:hidden"
+                className="rounded-[24px] object-fill drop-shadow-[0_30px_50px_rgba(0,0,0,0.46)] desktop-landscape:hidden"
                 priority
               />
-              <Image
-                src="/newAssets/table_desktop.png"
-                alt=""
-                fill
-                priority
-                aria-hidden="true"
-                className="hidden object-contain desktop-landscape:block"
-              />
+              <div className="pointer-events-none absolute inset-0 hidden overflow-hidden rounded-[28px] desktop-landscape:block">
+                <Image
+                  src="/newAssets/table_desktop_v2.webp"
+                  alt=""
+                  fill
+                  priority
+                  aria-hidden="true"
+                  className="object-cover"
+                />
+              </div>
 
               {showSharedJokersTray ? <SharedJokersTray sharedJokers={sharedJokers} /> : null}
 
               {isStarting ? (
                 <div className="pointer-events-none absolute inset-0 z-[25]">
-                  <div className="absolute left-1/2 top-[18.5%] -translate-x-1/2 desktop-landscape:top-[45%] desktop-landscape:-translate-y-1/2">
+                  <div className="absolute left-1/2 top-[18.5%] -translate-x-1/2 desktop-landscape:top-[49%] desktop-landscape:-translate-y-1/2">
                     <div ref={deckAnchorRef} className="relative h-[50px] w-[36px] desktop-landscape:h-[42px] desktop-landscape:w-[30px]">
                       <HiddenDealCard className="absolute left-1/2 top-1/2 origin-center opacity-[0.58] [transform:translate3d(-2px,2px,0)_rotate(-6deg)] [&>div]:-translate-x-1/2 [&>div]:-translate-y-1/2" />
                       <HiddenDealCard className="absolute left-1/2 top-1/2 origin-center opacity-[0.78] [transform:translate3d(0,0,0)_rotate(-2deg)] [&>div]:-translate-x-1/2 [&>div]:-translate-y-1/2" />
@@ -1251,7 +1264,7 @@ export default function CasinoTable({
 
               {isDealing ? (
                 <div className="pointer-events-none absolute inset-0 z-[25]">
-                  <div className="absolute left-1/2 top-[18.5%] -translate-x-1/2 desktop-landscape:top-[45%] desktop-landscape:-translate-y-1/2">
+                  <div className="absolute left-1/2 top-[18.5%] -translate-x-1/2 desktop-landscape:top-[49%] desktop-landscape:-translate-y-1/2">
                     <div ref={deckAnchorRef} className="relative h-[50px] w-[36px] desktop-landscape:h-[42px] desktop-landscape:w-[30px]">
                       <HiddenDealCard className="absolute left-1/2 top-1/2 origin-center opacity-[0.58] [transform:translate3d(-1px,2px,0)_rotate(-5deg)] [&>div]:-translate-x-1/2 [&>div]:-translate-y-1/2" />
                       <HiddenDealCard className="absolute left-1/2 top-1/2 origin-center opacity-[0.78] [transform:translate3d(0,1px,0)_rotate(-2deg)] [&>div]:-translate-x-1/2 [&>div]:-translate-y-1/2" />
@@ -1305,7 +1318,7 @@ export default function CasinoTable({
 
               <div
                 ref={potRef}
-                className={`pointer-events-none absolute left-1/2 top-[48.6%] z-[29] -translate-x-1/2 -translate-y-1/2 text-center transition-opacity duration-[1200ms] ease-out desktop-landscape:top-[58.5%] ${
+                className={`pointer-events-none absolute left-1/2 top-[48.6%] z-[29] -translate-x-1/2 -translate-y-1/2 text-center transition-opacity duration-[1200ms] ease-out desktop-landscape:top-[58%] ${
                   potCollected ? "opacity-0" : potTransferring ? "opacity-35" : "opacity-100"
                 }`}
               >
@@ -1322,7 +1335,7 @@ export default function CasinoTable({
                   {[...chipTransferFlights, ...potPayoutFlights].map((flight) => (
                     <div
                       key={flight.id}
-                      className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 opacity-0 will-change-[transform,opacity] animate-[pot-flight_1800ms_cubic-bezier(0.33,0.08,0.18,1)_forwards]"
+                      className="absolute flex flex-col items-center gap-1 opacity-0 will-change-[transform,opacity] animate-[pot-flight_1800ms_cubic-bezier(0.33,0.08,0.18,1)_forwards]"
                       onAnimationEnd={() => {
                         setChipTransferFlights((current) =>
                           current.some((item) => item.id === flight.id)
@@ -1347,7 +1360,7 @@ export default function CasinoTable({
                       }}
                     >
                       <Image
-                        src="/newAssets/chip.png"
+                        src="/newAssets/chip.webp"
                         alt=""
                         width={34}
                         height={30}

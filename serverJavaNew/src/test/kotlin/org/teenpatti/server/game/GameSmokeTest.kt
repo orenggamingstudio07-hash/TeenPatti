@@ -1660,6 +1660,153 @@ internal class GameSmokeTest {
     }
 
     @Test
+    fun sideShowPauseFreezesObserversUntilWindowClosesAndResumesAfter() {
+        val clock = MutableClock()
+        val scheduler = CapturingScheduler()
+        val service = roundService(clock = clock, scheduler = scheduler)
+        val emittedEvents = mutableListOf<String>()
+        service.registerListener { emittedEvents.add(it.type) }
+        service.startRound(
+            listOf(
+                participant("player-1", "Alpha"),
+                participant("player-2", "Bravo"),
+                participant("player-3", "Charlie"),
+            ),
+        )
+        service.state.round!!.status = "active"
+        val round = service.state.round!!
+        val requester = seat(service, "player-1")
+        val target = seat(service, "player-2")
+        val observer = seat(service, "player-3")
+        requester.seen = true
+        target.seen = true
+        setSeatCards(requester, card("A", "spades"), card("A", "hearts"), card("A", "clubs"))
+        setSeatCards(target, card("K", "spades"), card("Q", "hearts"), card("9", "clubs"))
+
+        round.pendingSideShow = sideShow(requester.id, requester.name, target.id, target.name)
+        service.performAction(target.id, "sideshow_accept", emptyMap())
+
+        // During the 10s showdown window, observer sees a stale paused table without leaking the outcome.
+        @Suppress("UNCHECKED_CAST")
+        val observerRound = service.getTableState(observer.id)["round"] as Map<String, Any?>
+        assertNull(observerRound["sideShowResult"])
+        assertEquals("active", observerRound["status"])
+        assertNull(observerRound["activePlayerId"])
+        assertNull(observerRound["turnStartedAt"])
+        assertNull(observerRound["turnDeadlineAt"])
+        assertEquals(emptyList<String>(), observerRound["viewerLegalActions"])
+        @Suppress("UNCHECKED_CAST")
+        val observerPause = observerRound["sideShowPause"] as Map<String, Any?>
+        assertEquals(true, observerPause["active"])
+        assertEquals(false, observerPause["viewerIsParticipant"])
+        assertNull(observerPause["winnerId"])
+        assertNull(observerPause["loserId"])
+        assertNull(observerPause["cards"])
+        assertEquals("Alpha and Bravo are comparing cards.", observerRound["message"])
+
+        @Suppress("UNCHECKED_CAST")
+        val observerSeats = observerRound["seats"] as List<Map<String, Any?>>
+        val observerViewOfTarget = observerSeats.first { it["id"] == target.id }
+        assertEquals(false, observerViewOfTarget["packed"])
+        assertEquals(false, observerViewOfTarget["eliminatedBySideshow"])
+        assertTrue(observerSeats.all { it["isTurn"] == false })
+        @Suppress("UNCHECKED_CAST")
+        val remainingDuringPause = observerRound["remainingPlayers"] as List<String>
+        assertTrue(remainingDuringPause.contains(target.id))
+
+        // Gameplay actions are rejected while the side show window is open.
+        val pauseError = assertThrows(IllegalStateException::class.java) {
+            service.performAction(observer.id, "blind", emptyMap())
+        }
+        assertEquals("Side show in progress. Please wait.", pauseError.message)
+
+        // Participants also see sideShowPause.active == true and cannot act early.
+        @Suppress("UNCHECKED_CAST")
+        val requesterRound = service.getTableState(requester.id)["round"] as Map<String, Any?>
+        @Suppress("UNCHECKED_CAST")
+        val requesterPause = requesterRound["sideShowPause"] as Map<String, Any?>
+        assertEquals(true, requesterPause["active"])
+        assertEquals(true, requesterPause["viewerIsParticipant"])
+        assertEquals(emptyList<String>(), requesterRound["viewerLegalActions"])
+
+        // Advance clock past the 10s showdown window and run scheduled resume event.
+        val showdownDurationMs = (requesterPause["durationMs"] as Number).toLong()
+        clock.advanceMillis(showdownDurationMs)
+        scheduler.runLast()
+
+        assertTrue(emittedEvents.contains("sideshow_resumed"))
+
+        // Observer now sees the unmasked outcome and resumed game.
+        @Suppress("UNCHECKED_CAST")
+        val resumedObserverRound = service.getTableState(observer.id)["round"] as Map<String, Any?>
+        assertNull(resumedObserverRound["sideShowPause"])
+        @Suppress("UNCHECKED_CAST")
+        val resumedObserverSeats = resumedObserverRound["seats"] as List<Map<String, Any?>>
+        val resumedTargetSeat = resumedObserverSeats.first { it["id"] == target.id }
+        assertEquals(true, resumedTargetSeat["packed"])
+        assertEquals(true, resumedTargetSeat["eliminatedBySideshow"])
+        assertTrue(resumedObserverSeats.any { it["isTurn"] == true })
+        assertNotNull(resumedObserverRound["activePlayerId"])
+        assertNotNull(resumedObserverRound["turnDeadlineAt"])
+    }
+
+    @Test
+    fun sideShowEndingRoundStaysPausedForObserversUntilWindowCloses() {
+        val clock = MutableClock()
+        val scheduler = CapturingScheduler()
+        val service = roundService(clock = clock, scheduler = scheduler)
+        service.startRound(
+            listOf(
+                participant("player-1", "Alpha"),
+                participant("player-2", "Bravo"),
+                participant("player-3", "Charlie"),
+            ),
+        )
+        service.state.round!!.status = "active"
+        val round = service.state.round!!
+        val requester = seat(service, "player-1")
+        val target = seat(service, "player-2")
+        val observer = seat(service, "player-3")
+        observer.packed = true
+        requester.seen = true
+        target.seen = true
+        setSeatCards(requester, card("A", "spades"), card("A", "hearts"), card("A", "clubs"))
+        setSeatCards(target, card("K", "spades"), card("Q", "hearts"), card("9", "clubs"))
+
+        round.pendingSideShow = sideShow(requester.id, requester.name, target.id, target.name)
+        service.performAction(target.id, "sideshow_accept", emptyMap())
+
+        // Internal round is complete, but observer still sees stale active paused table.
+        assertEquals("complete", round.status)
+        @Suppress("UNCHECKED_CAST")
+        val observerRound = service.getTableState(observer.id)["round"] as Map<String, Any?>
+        assertEquals("active", observerRound["status"])
+        assertNull(observerRound["winnerId"])
+        assertNull(observerRound["result"])
+        @Suppress("UNCHECKED_CAST")
+        val observerPause = observerRound["sideShowPause"] as Map<String, Any?>
+        assertEquals(true, observerPause["active"])
+        @Suppress("UNCHECKED_CAST")
+        val observerSeats = observerRound["seats"] as List<Map<String, Any?>>
+        val observerViewOfRequester = observerSeats.first { it["id"] == requester.id }
+        @Suppress("UNCHECKED_CAST")
+        val reqCards = observerViewOfRequester["cards"] as List<*>
+        assertTrue(reqCards.isNotEmpty())
+
+        // Once the window expires, observer transitions to complete and sees the result.
+        val showdownDurationMs = (observerPause["durationMs"] as Number).toLong()
+        clock.advanceMillis(showdownDurationMs)
+        scheduler.runLast()
+
+        @Suppress("UNCHECKED_CAST")
+        val afterObserverRound = service.getTableState(observer.id)["round"] as Map<String, Any?>
+        assertNull(afterObserverRound["sideShowPause"])
+        assertEquals("complete", afterObserverRound["status"])
+        assertEquals(requester.id, afterObserverRound["winnerId"])
+        assertNotNull(afterObserverRound["result"])
+    }
+
+    @Test
     fun packingLastHumanTriggersImmediateShowdownAmongRemainingBots() {
         val service = roundService()
         service.startRound(

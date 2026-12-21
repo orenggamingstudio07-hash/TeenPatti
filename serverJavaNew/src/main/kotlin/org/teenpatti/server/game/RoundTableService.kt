@@ -38,6 +38,7 @@ internal class RoundTableService(
     private val botTimers: MutableSet<ScheduledTask> = LinkedHashSet()
     private var turnTimer: ScheduledTask? = null
     private var dealerTipTimer: ScheduledTask? = null
+    private var sideShowResumeTimer: ScheduledTask? = null
 
     var state: TableState = existingState ?: createInitialState()
 
@@ -106,6 +107,9 @@ internal class RoundTableService(
             return amount
         }
         val round = requireActiveRound()
+        if (isSideShowShowdownPaused(round)) {
+            throw IllegalStateException("Side show in progress. Please wait.")
+        }
         val actorIndex = indexOfSeat(round, playerId)
         val seat = round.seats[actorIndex]
         if (seat.packed) {
@@ -262,6 +266,9 @@ internal class RoundTableService(
         }
 
         val round = requireActiveRound()
+        if (isSideShowShowdownPaused(round)) {
+            throw IllegalStateException("Side show in progress. Please wait.")
+        }
         if (isPotLimitReached(round)) {
             finishRoundByPotLimit()
             return getClientState(playerId)
@@ -290,6 +297,7 @@ internal class RoundTableService(
         }
 
         if (state.round?.status != "active") {
+            state.round?.let { scheduleSideShowResumeIfNeeded(it) }
             return getClientState(playerId)
         }
         clearTimers()
@@ -297,6 +305,7 @@ internal class RoundTableService(
         persistState()
         emitState("action")
         scheduleBotsIfNeeded()
+        scheduleSideShowResumeIfNeeded(state.round!!)
         return getClientState(playerId)
     }
 
@@ -368,8 +377,10 @@ internal class RoundTableService(
             "active" -> {
                 armTurnTimer(true)
                 scheduleBotsIfNeeded()
+                scheduleSideShowResumeIfNeeded(round)
             }
             "complete" -> {
+                scheduleSideShowResumeIfNeeded(round)
                 if (round.dealerTipState?.pending == true) {
                     if (round.dealerTipState?.expiresAt != null &&
                         Instant.parse(round.dealerTipState!!.expiresAt).toEpochMilli() <= clockProvider.now().toEpochMilli()
@@ -389,6 +400,8 @@ internal class RoundTableService(
         turnTimer = null
         dealerTipTimer?.cancel()
         dealerTipTimer = null
+        sideShowResumeTimer?.cancel()
+        sideShowResumeTimer = null
         val tasks = botTimers.toList()
         botTimers.clear()
         tasks.forEach { it.cancel() }
@@ -485,17 +498,28 @@ internal class RoundTableService(
 
     private fun serializeRoundForClient(round: RoundState, viewerId: String?): Map<String, Any?> {
         clearExpiredSideShowResult(round)
-        val winnerId = round.result?.winnerId
+        val sideShowResult = round.recentSideShowResult
+        val showdownRemainingMs = remainingSideShowShowdownMs(round)
+        val isShowdownPaused = showdownRemainingMs > 0L && sideShowResult != null
+        val isSideShowParticipant =
+            viewerId != null && sideShowResult?.visibleToPlayerIds?.contains(viewerId) == true
+        val hideOutcomeFromViewer = isShowdownPaused && !isSideShowParticipant
+        val sideShowResolvedAtMs =
+            sideShowResult?.resolvedAt?.let {
+                runCatching { Instant.parse(it).toEpochMilli() }.getOrNull()
+            }
+        val effectiveStatus = if (hideOutcomeFromViewer) "active" else round.status
+        val winnerId = if (hideOutcomeFromViewer) null else round.result?.winnerId
         val seats = mutableListOf<Map<String, Any?>>()
         for (index in round.seats.indices) {
             val seat = round.seats[index]
             val isViewer = viewerId != null && viewerId == seat.id
             var privateReveal: SideShowSeatReveal? = null
-            if (round.recentSideShowResult != null &&
+            if (sideShowResult != null &&
                 viewerId != null &&
-                round.recentSideShowResult!!.visibleToPlayerIds.contains(viewerId)
+                sideShowResult.visibleToPlayerIds.contains(viewerId)
             ) {
-                for (reveal in round.recentSideShowResult!!.reveals) {
+                for (reveal in sideShowResult.reveals) {
                     if (reveal.playerId == seat.id) {
                         privateReveal = reveal
                         break
@@ -504,13 +528,23 @@ internal class RoundTableService(
             }
             val canReveal =
                 privateReveal != null ||
-                    (isViewer && (seat.seen || round.status == "complete")) ||
-                    (!isViewer && (round.status == "complete" || seat.id == winnerId))
+                    (isViewer && (seat.seen || effectiveStatus == "complete")) ||
+                    (!isViewer && (effectiveStatus == "complete" || (winnerId != null && seat.id == winnerId)))
             val cards =
                 if (canReveal) {
                     privateReveal?.cards ?: seat.cards
                 } else {
                     seat.cards.map { card -> Card("hidden-${card.id}", null, null, null, true) }.toMutableList()
+                }
+            val maskLoserSeat = hideOutcomeFromViewer && seat.id == sideShowResult.loserId
+            val isSideShowSeat =
+                hideOutcomeFromViewer &&
+                    (seat.id == sideShowResult.requesterId || seat.id == sideShowResult.targetId)
+            val serializedLastAction =
+                if (isSideShowSeat) {
+                    LastAction("sideshow", 0, sideShowResult.resolvedAt)
+                } else {
+                    seat.lastAction
                 }
             val item = linkedMapOf<String, Any?>()
             item["id"] = seat.id
@@ -523,7 +557,7 @@ internal class RoundTableService(
             item["isRealPlayer"] = !seat.isBot
             item["connected"] = seat.connected
             item["active"] = seat.active
-            item["packed"] = seat.packed
+            item["packed"] = if (maskLoserSeat) false else seat.packed
             item["seen"] = seat.seen
             item["cards"] = cards
             if (seat.cards.isNotEmpty() && canReveal) {
@@ -539,7 +573,7 @@ internal class RoundTableService(
                     val sideShowRevealedForSeat = privateReveal != null
                     val revealBlue =
                         isViewer ||
-                            round.status == "complete" ||
+                            effectiveStatus == "complete" ||
                             seat.publicCards.isNotEmpty() ||
                             sideShowRevealedForSeat
                     item["flipperCard"] = linkedMapOf<String, Any?>().also { c ->
@@ -553,42 +587,91 @@ internal class RoundTableService(
             }
             item["publicCards"] = seat.publicCards
             item["totalContributed"] = seat.totalContributed
-            item["lastAction"] = seat.lastAction
+            item["lastAction"] = serializedLastAction
             item["balance"] = seat.balance
-            item["isTurn"] = index == round.activePlayerIndex && round.status == "active"
-            item["eliminatedBySideshow"] = seat.eliminatedBySideshow
+            item["isTurn"] = !isShowdownPaused && index == round.activePlayerIndex && effectiveStatus == "active"
+            item["eliminatedBySideshow"] = if (maskLoserSeat) false else seat.eliminatedBySideshow
             seats.add(item)
+        }
+        val filteredActionLog =
+            if (hideOutcomeFromViewer && sideShowResolvedAtMs != null) {
+                round.actionLog.filter { entry ->
+                    val entryMs = runCatching { Instant.parse(entry.timestamp).toEpochMilli() }.getOrNull()
+                    if (entryMs != null && entryMs >= sideShowResolvedAtMs &&
+                        (entry.actionType == "sideshow-accepted" || entry.actionType == "show")
+                    ) {
+                        false
+                    } else {
+                        true
+                    }
+                }
+            } else {
+                round.actionLog
+            }
+        val serializedRoundLastAction =
+            if (hideOutcomeFromViewer && round.lastAction != null &&
+                (round.lastAction!!.actionType == "sideshow-accepted" || round.lastAction!!.actionType == "show")
+            ) {
+                filteredActionLog.lastOrNull()
+            } else {
+                round.lastAction
+            }
+        val remainingPlayerIds = Engine.getActiveSeats(round).map { it.id }.toMutableList()
+        if (hideOutcomeFromViewer && !remainingPlayerIds.contains(sideShowResult.loserId)) {
+            remainingPlayerIds.add(sideShowResult.loserId)
         }
         val response = linkedMapOf<String, Any?>()
         response["id"] = round.id
-        response["status"] = round.status
+        response["status"] = effectiveStatus
         response["bootAmount"] = round.bootAmount
         response["currentStake"] = round.currentStake
         response["potAmount"] = round.potAmount
-        response["activePlayerIndex"] = round.activePlayerIndex
+        response["activePlayerIndex"] = if (isShowdownPaused) null else round.activePlayerIndex
         response["activePlayerId"] =
-            if (round.activePlayerIndex in round.seats.indices) round.seats[round.activePlayerIndex].id else null
+            if (!isShowdownPaused && round.activePlayerIndex in round.seats.indices) round.seats[round.activePlayerIndex].id else null
         response["turnDurationMs"] = round.turnDurationMs
         response["startCountdownStartedAt"] = round.startCountdownStartedAt
         response["startCountdownEndsAt"] = round.startCountdownEndsAt
         response["dealingStartedAt"] = round.dealingStartedAt
         response["dealingEndsAt"] = round.dealingEndsAt
-        response["turnStartedAt"] = round.turnStartedAt
-        response["turnDeadlineAt"] = round.turnDeadlineAt
-        response["remainingPlayers"] = Engine.getActiveSeats(round).map { it.id }
+        response["turnStartedAt"] = if (hideOutcomeFromViewer) null else round.turnStartedAt
+        response["turnDeadlineAt"] = if (hideOutcomeFromViewer) null else round.turnDeadlineAt
+        response["remainingPlayers"] = remainingPlayerIds
         response["winnerId"] = winnerId
         response["createdAt"] = round.createdAt
-        response["settledAt"] = round.settledAt
-        response["nextRoundDecisionExpiresAt"] = round.nextRoundDecisionExpiresAt
-        response["lastAction"] = round.lastAction
-        response["actionLog"] = if (round.actionLog.size > 10) round.actionLog.takeLast(10) else round.actionLog
-        response["message"] = round.message
-        response["result"] = serializeRoundResult(round.result)
-        response["provablyFair"] = TokenSupport.copyProvablyFairState(round.provablyFair, round.status == "complete")
-        response["dealerTipPending"] = round.dealerTipState?.pending == true
-        response["dealerTipResolvedAt"] = round.dealerTipState?.resolvedAt
-        response["dealerTipPrompt"] = getSerializedDealerTipPrompt(round, viewerId)
+        response["settledAt"] = if (hideOutcomeFromViewer) null else round.settledAt
+        response["nextRoundDecisionExpiresAt"] = if (hideOutcomeFromViewer) null else round.nextRoundDecisionExpiresAt
+        response["lastAction"] = serializedRoundLastAction
+        response["actionLog"] = if (filteredActionLog.size > 10) filteredActionLog.takeLast(10) else filteredActionLog
+        response["message"] =
+            if (hideOutcomeFromViewer) {
+                "${sideShowResult.requesterName} and ${sideShowResult.targetName} are comparing cards."
+            } else {
+                round.message
+            }
+        response["result"] = if (hideOutcomeFromViewer) null else serializeRoundResult(round.result)
+        response["provablyFair"] = TokenSupport.copyProvablyFairState(round.provablyFair, effectiveStatus == "complete")
+        response["dealerTipPending"] = if (hideOutcomeFromViewer) false else round.dealerTipState?.pending == true
+        response["dealerTipResolvedAt"] = if (hideOutcomeFromViewer) null else round.dealerTipState?.resolvedAt
+        response["dealerTipPrompt"] = if (hideOutcomeFromViewer) null else getSerializedDealerTipPrompt(round, viewerId)
         response["pendingSideShow"] = getSerializedPendingSideShow(round, viewerId)
+        response["sideShowPause"] =
+            if (isShowdownPaused) {
+                linkedMapOf<String, Any?>(
+                    "active" to true,
+                    "requesterId" to sideShowResult.requesterId,
+                    "targetId" to sideShowResult.targetId,
+                    "requesterName" to sideShowResult.requesterName,
+                    "targetName" to sideShowResult.targetName,
+                    "startedAt" to sideShowResult.resolvedAt,
+                    "endsAt" to sideShowResult.showdownEndsAt,
+                    "durationMs" to SIDE_SHOW_SHOWDOWN_MS,
+                    "remainingMs" to showdownRemainingMs,
+                    "viewerIsParticipant" to isSideShowParticipant,
+                )
+            } else {
+                null
+            }
         response["sideShowResult"] = getSerializedSideShowResult(round, viewerId)
         response["variantState"] = serializeVariantState(round)
         response["viewerLegalActions"] = getViewerLegalActions(round, viewerId)
@@ -642,7 +725,7 @@ internal class RoundTableService(
     }
 
     private fun getViewerLegalActions(round: RoundState, viewerId: String?): List<String> {
-        if (viewerId == null) {
+        if (viewerId == null || isSideShowShowdownPaused(round)) {
             return emptyList()
         }
         val pending = round.pendingSideShow
@@ -1546,6 +1629,11 @@ internal class RoundTableService(
         if (round == null || round.status != "active") {
             return
         }
+        if (isSideShowShowdownPaused(round)) {
+            armTurnTimer(true)
+            scheduleSideShowResumeIfNeeded(round)
+            return
+        }
         if (round.pendingSideShow != null) {
             if (config.variant.autoAcceptSideshow) {
                 val targetIndex = indexOfSeat(round, round.pendingSideShow!!.targetId)
@@ -1553,10 +1641,15 @@ internal class RoundTableService(
             } else {
                 resolveDeniedSideShow(round, round.pendingSideShow!!, true)
             }
+            if (state.round?.status != "active") {
+                state.round?.let { scheduleSideShowResumeIfNeeded(it) }
+                return
+            }
             armTurnTimer(false)
             persistState()
             emitState("turn_timeout")
             scheduleBotsIfNeeded()
+            scheduleSideShowResumeIfNeeded(state.round!!)
             return
         }
         val actorIndex = round.activePlayerIndex
@@ -1622,14 +1715,19 @@ internal class RoundTableService(
         val task =
             scheduler.schedule(delayMs) {
                 synchronized(this) {
-                    if (state.round == null || state.round!!.status != "active") {
+                    val currentRound = state.round ?: return@synchronized
+                    if (currentRound.status != "active") {
                         return@synchronized
                     }
-                    val seat = state.round!!.seats[state.round!!.activePlayerIndex]
+                    if (isSideShowShowdownPaused(currentRound)) {
+                        scheduleBotsIfNeeded()
+                        return@synchronized
+                    }
+                    val seat = currentRound.seats[currentRound.activePlayerIndex]
                     if (!seat.isBot) {
                         return@synchronized
                     }
-                    if (finishBotsOnlyShowdown(state.round!!)) {
+                    if (finishBotsOnlyShowdown(currentRound)) {
                         return@synchronized
                     }
                     performAction(seat.id, decideBotAction(seat), emptyMap())
@@ -1747,6 +1845,37 @@ internal class RoundTableService(
     private fun remainingSideShowShowdownMs(round: RoundState): Long {
         val endsAt = round.recentSideShowResult?.showdownEndsAt ?: return 0L
         return maxOf(0L, Instant.parse(endsAt).toEpochMilli() - clockProvider.now().toEpochMilli())
+    }
+
+    private fun isSideShowShowdownPaused(round: RoundState): Boolean =
+        round.recentSideShowResult != null && remainingSideShowShowdownMs(round) > 0L
+
+    private fun scheduleSideShowResumeIfNeeded(round: RoundState) {
+        val remainingMs = remainingSideShowShowdownMs(round)
+        if (remainingMs <= 0L) {
+            sideShowResumeTimer?.cancel()
+            sideShowResumeTimer = null
+            return
+        }
+        sideShowResumeTimer?.cancel()
+        val targetRoundId = round.id
+        logTimerScheduled("sideshow_resume", remainingMs, round)
+        sideShowResumeTimer =
+            scheduler.schedule(remainingMs) {
+                synchronized(this) {
+                    sideShowResumeTimer = null
+                    val currentRound = state.round ?: return@synchronized
+                    if (currentRound.id != targetRoundId) {
+                        return@synchronized
+                    }
+                    if (isSideShowShowdownPaused(currentRound)) {
+                        scheduleSideShowResumeIfNeeded(currentRound)
+                        return@synchronized
+                    }
+                    persistState()
+                    emitState("sideshow_resumed")
+                }
+            }
     }
 
     private fun clearExpiredSideShowResult(round: RoundState) {

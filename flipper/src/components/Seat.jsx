@@ -163,6 +163,7 @@ function getOpponentActionLabel(lastAction) {
       return "SEEN";
     case "pack":
       return "PACK";
+    case "sideshow":
     case "sideshow-requested":
       return "SIDE";
     case "sideshow-denied":

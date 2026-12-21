@@ -231,6 +231,7 @@ export default function TableControls({
   round,
   userSeat,
   acting,
+  paused = false,
   onAction,
   stakeState,
 }) {
@@ -267,7 +268,7 @@ export default function TableControls({
     isTurn && viewerLegalActions.has("sideshow") && !hasPendingSideShow;
   const canShow = isTurn && viewerLegalActions.has("show") && activePlayers === 2 && canAffordCall;
   const canUseSideAction = canShow || canSideshow;
-  const actionBlocked = hasPendingSideShow || sideShowViewerRole === "target";
+  const actionBlocked = hasPendingSideShow || sideShowViewerRole === "target" || paused;
   const controlsDisabled = acting || actionBlocked;
   const sideLabel = canShow ? "Show" : "Side Show";
 

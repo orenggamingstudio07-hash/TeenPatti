@@ -58,10 +58,20 @@ function getTurnClock(round, nowMs) {
     return emptyTurnClock;
   }
 
+  const sideShowPauseEndsAtMs = round.sideShowPause?.active && round.sideShowPause?.endsAt
+    ? new Date(round.sideShowPause.endsAt).getTime()
+    : 0;
+  if (sideShowPauseEndsAtMs > nowMs) {
+    return emptyTurnClock;
+  }
+
   const deadlineMs = new Date(round.turnDeadlineAt).getTime();
   const startedMs = round.turnStartedAt
     ? new Date(round.turnStartedAt).getTime()
     : deadlineMs - (round.turnDurationMs || 0);
+  if (nowMs < startedMs) {
+    return emptyTurnClock;
+  }
   const totalDuration = Math.max(round.turnDurationMs || deadlineMs - startedMs || 0, 1);
   const millisecondsRemaining = Math.max(0, deadlineMs - nowMs);
   const elapsed = Math.max(0, nowMs - startedMs);
@@ -1008,6 +1018,13 @@ export default function GameClient({
               targetName: resolveMappedName(round.pendingSideShow.targetId, round.pendingSideShow.targetName),
             }
           : round.pendingSideShow,
+        sideShowPause: round.sideShowPause
+          ? {
+              ...round.sideShowPause,
+              requesterName: resolveMappedName(round.sideShowPause.requesterId, round.sideShowPause.requesterName),
+              targetName: resolveMappedName(round.sideShowPause.targetId, round.sideShowPause.targetName),
+            }
+          : round.sideShowPause,
         sideShowResult: round.sideShowResult
           ? {
               ...round.sideShowResult,
@@ -1023,6 +1040,12 @@ export default function GameClient({
   const nextRoundDecision = getNextRoundDecision(round, turnNow);
   const activeTurnDeadline =
     round?.status === "active" ? round?.turnDeadlineAt || null : null;
+  const activeSideShowPauseDeadline =
+    round?.sideShowPause?.active ? round?.sideShowPause?.endsAt || null : null;
+  const isSideShowPauseActive = Boolean(
+    activeSideShowPauseDeadline &&
+      new Date(activeSideShowPauseDeadline).getTime() > turnNow,
+  );
   const activeStartCountdown =
     round?.status === "starting" ? round?.startCountdownEndsAt || null : null;
   const activeDealingWindow =
@@ -1297,6 +1320,7 @@ export default function GameClient({
   useEffect(() => {
     if (
       !activeTurnDeadline &&
+      !activeSideShowPauseDeadline &&
       !activeStartCountdown &&
       !activeDealingWindow &&
       !activeDecisionDeadline &&
@@ -1314,6 +1338,7 @@ export default function GameClient({
     };
   }, [
     activeTurnDeadline,
+    activeSideShowPauseDeadline,
     activeStartCountdown,
     activeDealingWindow,
     activeDecisionDeadline,
@@ -2058,6 +2083,7 @@ export default function GameClient({
                   seats={displaySeats}
                   userSeat={userSeat}
                   acting={activeActing}
+                  paused={isSideShowPauseActive}
                   onAction={handleGameplayAction}
                   stakeState={stakeControlState}
                 />

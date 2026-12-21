@@ -259,12 +259,34 @@ export default function CasinoTable({
   const pendingSideShow = round?.pendingSideShow || null;
   const autoAcceptSideshow = Boolean(variantState?.autoAcceptSideshow);
   const sideShowResult = round?.sideShowResult || null;
+  const sideShowPause = round?.sideShowPause || null;
+  const sideShowPauseEndsAtMs = sideShowPause?.endsAt
+    ? new Date(sideShowPause.endsAt).getTime()
+    : 0;
+  const isSideShowPauseActive = Boolean(
+    sideShowPause?.active && sideShowPauseEndsAtMs > nowMs,
+  );
+  const sideShowPauseDurationMs = Math.max(
+    1,
+    Number(sideShowPause?.durationMs) || 10000,
+  );
+  const sideShowPauseRemainingMs = isSideShowPauseActive
+    ? Math.max(0, sideShowPauseEndsAtMs - nowMs)
+    : 0;
+  const sideShowPauseSeconds = isSideShowPauseActive
+    ? Math.max(1, Math.ceil(sideShowPauseRemainingMs / 1000))
+    : 0;
+  const sideShowPauseRemainingPct = isSideShowPauseActive
+    ? Math.min(100, Math.max(0, (sideShowPauseRemainingMs / sideShowPauseDurationMs) * 100))
+    : 0;
   const viewerIsSideShowParticipant = Boolean(
-    sideShowResult &&
+    (sideShowResult &&
       viewerSeat?.id &&
       (viewerSeat.id === sideShowResult.requesterId ||
-        viewerSeat.id === sideShowResult.targetId),
+        viewerSeat.id === sideShowResult.targetId)) ||
+      sideShowPause?.viewerIsParticipant,
   );
+  const showOpponentSideShowPause = isSideShowPauseActive && !viewerIsSideShowParticipant;
   const visibleSideShowResult =
     sideShowResult &&
     viewerIsSideShowParticipant &&
@@ -299,6 +321,7 @@ export default function CasinoTable({
     !isPrivateMode &&
     isComplete &&
     !visibleSideShowResult &&
+    !isSideShowPauseActive &&
     (result || isQueuedSpectator) &&
     !isHoldingRoundCompleteOverlay &&
     !(viewerReady && nextRoundDecision?.expired);
@@ -1302,7 +1325,7 @@ export default function CasinoTable({
                   seat={seat}
                   isUser={seat.isUser}
                   isRoundComplete={round?.status === "complete"}
-                  turnClock={seat.isTurn ? turnClock : null}
+                  turnClock={seat.isTurn && !isSideShowPauseActive ? turnClock : null}
                   roundStatus={round?.status}
                   winnerId={result?.winnerId || null}
                   sideShowResult={visibleSideShowResult}
@@ -1550,6 +1573,40 @@ export default function CasinoTable({
             isRoundComplete={isComplete}
             onComplete={handleDismissSideShow}
           />
+        ) : showOpponentSideShowPause ? (
+          <div
+            className="pointer-events-auto fixed inset-0 z-[52] flex items-center justify-center bg-black/32 px-4 backdrop-blur-[1.5px]"
+            role="status"
+            aria-live="polite"
+            aria-label={`Side show in progress. Resuming in ${sideShowPauseSeconds} seconds.`}
+          >
+            <div className="w-full max-w-[300px] overflow-hidden rounded-[20px] border border-[#f5d37a]/45 bg-[radial-gradient(circle_at_50%_0%,rgba(148,32,42,0.52),transparent_64%),linear-gradient(180deg,rgba(48,9,15,0.96)_0%,rgba(18,4,7,0.98)_100%)] px-5 py-4 text-center shadow-[0_24px_56px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,232,160,0.22)]">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#f5d37a]/40 bg-black/45 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-[0.18em] text-[#ffe599]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#ffd45c] animate-pulse" />
+                Game Paused
+              </div>
+              <h3 className="mt-2.5 text-[15px] font-black tracking-[0.02em] text-[#fff6df]">
+                Side Show in Progress
+              </h3>
+              <div className="mt-2 flex items-center justify-center gap-2 text-[12px] font-bold text-[#f3dfb1]">
+                <span className="max-w-[100px] truncate">{sideShowPause?.requesterName || "Player 1"}</span>
+                <span className="rounded-full border border-[#ffd76a]/45 bg-[#5a3806]/85 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-[#ffe99a]">
+                  VS
+                </span>
+                <span className="max-w-[100px] truncate">{sideShowPause?.targetName || "Player 2"}</span>
+              </div>
+              <p className="mt-2.5 text-[11px] font-semibold text-white/72">
+                Waiting for comparison · Resuming in{" "}
+                <strong className="font-black text-[#ffe494]">{sideShowPauseSeconds}s</strong>
+              </p>
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-[linear-gradient(90deg,#d8961c_0%,#ffe694_100%)] transition-[width] duration-200 ease-linear"
+                  style={{ width: `${sideShowPauseRemainingPct.toFixed(1)}%` }}
+                />
+              </div>
+            </div>
+          </div>
         ) : null}
         </div>
       </div>

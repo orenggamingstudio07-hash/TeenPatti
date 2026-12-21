@@ -55,8 +55,8 @@ export default function PlayingCard({
         : "h-[52px] w-[36px] p-[5px] sm:h-[60px] sm:w-[42px]";
     }
     return hidden
-      ? "h-[102px] w-[72px]"
-      : "h-[102px] w-[72px] p-[7px]";
+      ? "h-[78px] w-[55px] sm:h-[94px] sm:w-[66px] desktop-landscape:h-[102px] desktop-landscape:w-[72px]"
+      : "h-[78px] w-[55px] p-[5px] sm:h-[94px] sm:w-[66px] sm:p-[6px] desktop-landscape:h-[102px] desktop-landscape:w-[72px] desktop-landscape:p-[7px]";
   })();
 
   const cornerTopClass =
@@ -70,7 +70,7 @@ export default function PlayingCard({
         ? "left-[1.5px] top-[1px]"
         : compact
           ? "left-[2.5px] top-[2px]"
-          : "left-[5px] top-[5px]";
+          : "left-[4px] top-[3.5px] sm:left-[5px] sm:top-[5px]";
 
   const cornerBottomClass =
     sizeVariant === "opponent-flipper"
@@ -83,7 +83,7 @@ export default function PlayingCard({
         ? "bottom-[1px] right-[1.5px]"
         : compact
           ? "bottom-[2px] right-[2.5px]"
-          : "bottom-[5px] right-[5px]";
+          : "bottom-[3.5px] right-[4px] sm:bottom-[5px] sm:right-[5px]";
 
   const rankClass =
     sizeVariant === "joker"
@@ -96,7 +96,7 @@ export default function PlayingCard({
         ? "text-[7.5px] leading-none sm:text-[8.5px] desktop-landscape:text-[12px]"
         : compact
           ? "text-[7.5px] leading-none sm:text-[8.5px]"
-          : "text-[13px] leading-none sm:text-[15px]";
+          : "text-[11px] leading-none sm:text-[13px] desktop-landscape:text-[15px]";
 
   const cornerSuitClass =
     sizeVariant === "joker"
@@ -109,7 +109,7 @@ export default function PlayingCard({
         ? "text-[6px] leading-none sm:text-[7px] desktop-landscape:text-[9.5px]"
         : compact
           ? "text-[6px] leading-none sm:text-[7px]"
-          : "text-[11px] leading-none sm:text-[12px]";
+          : "text-[9px] leading-none sm:text-[11px] desktop-landscape:text-[12px]";
 
   const suitClass =
     sizeVariant === "joker"
@@ -122,7 +122,7 @@ export default function PlayingCard({
         ? "text-[0.72rem] sm:text-[0.82rem] desktop-landscape:text-[1.25rem]"
         : compact
           ? "text-[0.72rem] sm:text-[0.82rem]"
-          : "text-[1.45rem] sm:text-[1.65rem]";
+          : "text-[1.15rem] sm:text-[1.45rem] desktop-landscape:text-[1.65rem]";
 
   const surfaceClasses = isFlipperCard
     ? "border-0 text-white"
@@ -156,7 +156,7 @@ export default function PlayingCard({
           ? "rounded-[6px] desktop-landscape:rounded-[8px]"
           : compact
             ? "rounded-[6px]"
-            : "rounded-[10px]";
+            : "rounded-[8px] sm:rounded-[10px]";
 
   const mergedStyle =
     isFlipperCard && !hidden ? { ...FLIPPER_FACE_STYLE, ...style } : style;

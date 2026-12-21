@@ -64,17 +64,18 @@ internal class RedisRealtimeBus(
         commandType: String,
         payload: Map<String, Any?>,
     ): RedisCommandResult {
+        val requestId = UUID.randomUUID().toString()
+        val future = CompletableFuture<RedisCommandResult>()
+        pendingResults[requestId] = future
         try {
             val command = RedisCommand()
-            command.requestId = UUID.randomUUID().toString()
+            command.requestId = requestId
             command.requesterNodeId = env.appNodeId
             command.aggregateType = aggregateType
             command.aggregateId = aggregateId
             command.variantId = variantId
             command.commandType = commandType
             command.payload = LinkedHashMap(payload)
-            val future = CompletableFuture<RedisCommandResult>()
-            pendingResults[command.requestId] = future
             redis.convertAndSend(commandChannel(), objectMapper.writeValueAsString(command))
             val result = future.get(8, TimeUnit.SECONDS)
             if (result.status != "ok") {
@@ -83,6 +84,8 @@ internal class RedisRealtimeBus(
             return result
         } catch (error: Exception) {
             throw if (error is IllegalStateException) error else AppException("redis_command_failed", "Redis command failed.", error)
+        } finally {
+            pendingResults.remove(requestId)
         }
     }
 
@@ -113,7 +116,8 @@ internal class RedisRealtimeBus(
                     eventConsumers.values.forEach { it(event) }
                 }
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            org.teenpatti.server.common.GameEventLog.error("redis_realtime_message_failed", error, "channel" to channel)
         }
     }
 

@@ -17,6 +17,8 @@ import org.teenpatti.server.common.Scheduler
 import org.teenpatti.server.common.GameEventLog
 import org.teenpatti.server.config.AppEnvironment
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 private data class AuthenticatedPublicSession(
     val variantId: String,
@@ -37,6 +39,13 @@ internal class PublicTableWebSocketHandler(
     private val liveSessions = ConcurrentHashMap<String, WebSocketSession>()
     private val authenticatedSessions = ConcurrentHashMap<String, AuthenticatedPublicSession>()
     private val tableSessions = ConcurrentHashMap<String, MutableSet<String>>()
+    private val snapshotThreadSeq = AtomicInteger(1)
+    private val snapshotExecutor =
+        Executors.newFixedThreadPool(8) { runnable ->
+            Thread(runnable, "public-ws-snapshot-${snapshotThreadSeq.getAndIncrement()}").apply {
+                isDaemon = true
+            }
+        }
     private var consumerId: String? = null
     private var heartbeatTask: ScheduledTask? = null
 
@@ -56,6 +65,7 @@ internal class PublicTableWebSocketHandler(
         heartbeatTask?.cancel()
         heartbeatTask = null
         consumerId?.let(bus::removeEventConsumer)
+        snapshotExecutor.shutdownNow()
     }
 
     override fun afterConnectionEstablished(session: WebSocketSession) {
@@ -231,28 +241,36 @@ internal class PublicTableWebSocketHandler(
         }
         val variantId = parts[0]
         val tableId = parts[1]
-        for (sessionId in tableSessions[tableId] ?: emptySet()) {
+        for (sessionId in tableSessions[tableId]?.toList() ?: emptyList()) {
             val auth = authenticatedSessions[sessionId] ?: continue
             val session = liveSessions[sessionId] ?: continue
-            try {
-                val result =
-                    bus.sendCommand(
-                        "public_table",
-                        auth.tableId,
-                        variantId,
-                        "snapshot",
-                        mapOf("playerId" to auth.playerId, "playerToken" to auth.playerToken),
+            if (!running || snapshotExecutor.isShutdown) {
+                return
+            }
+            snapshotExecutor.execute {
+                if (!session.isOpen || authenticatedSessions[sessionId] !== auth) {
+                    return@execute
+                }
+                try {
+                    val result =
+                        bus.sendCommand(
+                            "public_table",
+                            auth.tableId,
+                            variantId,
+                            "snapshot",
+                            mapOf("playerId" to auth.playerId, "playerToken" to auth.playerToken),
+                        )
+                    sendSnapshot(session, event.eventType, result.data)
+                } catch (error: Exception) {
+                    // Transient Redis/command timeouts during dealing must not kill the
+                    // live session — the client will refresh on the next successful event.
+                    GameEventLog.error(
+                        "public_websocket_snapshot_failed",
+                        error,
+                        "tableId" to tableId,
+                        "eventType" to event.eventType,
                     )
-                sendSnapshot(session, event.eventType, result.data)
-            } catch (error: Exception) {
-                // Transient Redis/command timeouts during dealing must not kill the
-                // live session — the client will refresh on the next successful event.
-                GameEventLog.error(
-                    "public_websocket_snapshot_failed",
-                    error,
-                    "tableId" to tableId,
-                    "eventType" to event.eventType,
-                )
+                }
             }
         }
     }

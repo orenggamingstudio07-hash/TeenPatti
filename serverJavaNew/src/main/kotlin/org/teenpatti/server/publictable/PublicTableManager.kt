@@ -734,22 +734,7 @@ internal class PublicTableManager(
         val promoted = waitingEligible.take(availableSlots)
         val remainingWaiting = waitingEligible.drop(promoted.size).toMutableList()
 
-        // If there are still open slots after waiting players, pull from the matchmaking queue
-        val slotsAfterWaiting = availableSlots - promoted.size
-        val matchmakingPromoted = if (slotsAfterWaiting > 0) {
-            players.values
-                .filter { it.status == "matchmaking" && it.tableId == null && isLiveMatchmakingPlayer(it) }
-                .take(slotsAfterWaiting)
-                .also { fromQueue ->
-                    fromQueue.forEach { session ->
-                        matchmakingCoordinator?.remove(config.variant.id, session.id)
-                    }
-                }
-        } else {
-            emptyList()
-        }
-
-        val nextSeatedPlayerIds = retained + promoted + matchmakingPromoted.map { it.id }
+        val nextSeatedPlayerIds = retained + promoted
         if (nextSeatedPlayerIds.isEmpty()) {
             cleanupTableIfEmpty(table)
             return
@@ -760,7 +745,6 @@ internal class PublicTableManager(
         try {
             retained.forEach { activatePublicSession(it, table.tableId) }
             promoted.forEach { activatePublicSession(it, table.tableId) }
-            matchmakingPromoted.forEach { activatePublicSession(it.id, table.tableId) }
             remainingWaiting.forEach { playerId ->
                 val session = loadSession(playerId)
                 if (session != null) {
@@ -774,12 +758,12 @@ internal class PublicTableManager(
                 addAll(nextSeatedPlayerIds)
             }
             seating.waitingPlayerIds = remainingWaiting
-            val allPromotedCount = promoted.size + matchmakingPromoted.size
+            val allPromotedCount = promoted.size
             seating.lastPromotionMessage =
                 if (allPromotedCount == 0) {
                     null
                 } else if (allPromotedCount == 1) {
-                    val newPlayerId = (promoted + matchmakingPromoted.map { it.id }).first()
+                    val newPlayerId = promoted.first()
                     "${loadSession(newPlayerId)!!.displayName} joins this round."
                 } else {
                     "$allPromotedCount new players joined this round."

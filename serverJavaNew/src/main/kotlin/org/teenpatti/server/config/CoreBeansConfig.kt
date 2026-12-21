@@ -39,7 +39,7 @@ internal class CoreBeansConfig {
     fun randomSource(): RandomSource = AppRandomSource()
 
     @Bean(destroyMethod = "shutdownNow")
-    fun scheduledExecutorService(): ScheduledExecutorService = Executors.newScheduledThreadPool(12)
+    fun scheduledExecutorService(): ScheduledExecutorService = Executors.newScheduledThreadPool(24)
 
     @Bean(destroyMethod = "destroy")
     fun rabbitConnectionFactory(env: AppEnvironment): ConnectionFactory {

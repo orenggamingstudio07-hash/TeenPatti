@@ -255,6 +255,12 @@ export function getPlatformLaunchContext() {
   if (stored?.token && stored.token !== fromUrl.token) {
     try {
       window.sessionStorage.removeItem(PLATFORM_PROFILE_STORAGE_KEY);
+      for (let i = window.sessionStorage.length - 1; i >= 0; i -= 1) {
+        const key = window.sessionStorage.key(i);
+        if (key && key.startsWith("teen-patti-public-session:")) {
+          window.sessionStorage.removeItem(key);
+        }
+      }
     } catch {}
   }
 

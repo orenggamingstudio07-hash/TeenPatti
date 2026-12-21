@@ -45,16 +45,33 @@ function getSessionStorageKey(variant) {
   return `teen-patti-public-session:${variant}:${getWindowId()}`;
 }
 
+function getCurrentPlatformToken() {
+  return String(getPlatformLaunchContext()?.token || "").trim();
+}
+
+function getPendingRequestKey(variant, platformToken = getCurrentPlatformToken()) {
+  return `${getSessionStorageKey(variant)}:${platformToken || "guest"}`;
+}
+
 function readStoredSession(variant) {
   try {
-    const raw = window.sessionStorage.getItem(getSessionStorageKey(variant));
+    const key = getSessionStorageKey(variant);
+    const raw = window.sessionStorage.getItem(key);
     if (!raw) {
       return null;
     }
 
     const parsed = JSON.parse(raw);
     if (!parsed?.playerId || !parsed?.playerToken || !parsed?.clientSeed) {
-      window.sessionStorage.removeItem(getSessionStorageKey(variant));
+      window.sessionStorage.removeItem(key);
+      return null;
+    }
+
+    const currentToken = getCurrentPlatformToken();
+    const storedToken = String(parsed.platformToken || "").trim();
+    if (storedToken !== currentToken) {
+      window.sessionStorage.removeItem(key);
+      pendingPublicSessionRequests.delete(getPendingRequestKey(variant, storedToken));
       return null;
     }
 
@@ -67,18 +84,21 @@ function readStoredSession(variant) {
 function writeStoredSession(variant, session) {
   try {
     const key = getSessionStorageKey(variant);
+    const currentToken = getCurrentPlatformToken();
     if (!session?.playerId || !session?.playerToken || !session?.clientSeed) {
       window.sessionStorage.removeItem(key);
-      pendingPublicSessionRequests.delete(key);
+      pendingPublicSessionRequests.delete(getPendingRequestKey(variant, currentToken));
       return;
     }
 
+    const platformToken = String(session.platformToken ?? currentToken).trim();
     window.sessionStorage.setItem(
       key,
       JSON.stringify({
         playerId: session.playerId,
         playerToken: session.playerToken,
-        clientSeed: session.clientSeed
+        clientSeed: session.clientSeed,
+        platformToken,
       })
     );
   } catch {}
@@ -86,11 +106,13 @@ function writeStoredSession(variant, session) {
 
 export function clearStoredPublicSession(variant) {
   writeStoredSession(variant, null);
-  pendingPublicSessionRequests.delete(getSessionStorageKey(variant));
+  pendingPublicSessionRequests.delete(getPendingRequestKey(variant));
 }
 
 function createPublicSessionOnce(variant) {
-  const key = getSessionStorageKey(variant);
+  const platformContext = getPlatformLaunchContext();
+  const platformToken = String(platformContext?.token || "").trim();
+  const key = getPendingRequestKey(variant, platformToken);
   const pending = pendingPublicSessionRequests.get(key);
   if (pending) {
     return pending;
@@ -98,14 +120,14 @@ function createPublicSessionOnce(variant) {
 
   const request = (async () => {
     const clientSeed = createClientSeed();
-    const platformContext = getPlatformLaunchContext();
     const data = platformContext
       ? await createPlatformPublicSession(platformContext, platformContext.gameId, clientSeed, variant)
       : await joinPublicTable(undefined, clientSeed, variant);
 
     return {
       ...data,
-      clientSeed
+      clientSeed,
+      platformToken,
     };
   })();
 
@@ -595,22 +617,50 @@ export function useTeenPattiGame(variant = "classic", enabled = true) {
           data = await createPublicSessionOnce(variant);
         }
 
+        const activePlatformToken = getCurrentPlatformToken();
+        let consecutivePollErrors = 0;
+        const matchmakingStartedAt = Date.now();
         while (!cancelled && data?.playerStatus === "matchmaking" && !data?.tableId) {
+          if (Date.now() - matchmakingStartedAt > 30000) {
+            writeStoredSession(variant, null);
+            sessionRef.current = null;
+            throw new Error("Matchmaking timed out. Please try joining the table again.");
+          }
           const clientSeed = data.clientSeed || session?.clientSeed;
           sessionRef.current = {
             playerId: data.playerId,
             playerToken: data.playerToken,
-            clientSeed
+            clientSeed,
+            platformToken: activePlatformToken,
           };
           writeStoredSession(variant, sessionRef.current);
           setError("Teen Patti matchmaking is finding the right table. Please wait.");
           await new Promise((resolve) => window.setTimeout(resolve, 500));
-          data = await fetchPublicSession(data.playerId, data.playerToken, variant);
-          data = { ...data, clientSeed };
+          if (cancelled) {
+            return;
+          }
+          try {
+            const polled = await fetchPublicSession(data.playerId, data.playerToken, variant);
+            data = { ...polled, clientSeed, platformToken: activePlatformToken };
+            consecutivePollErrors = 0;
+          } catch (pollError) {
+            consecutivePollErrors += 1;
+            if (consecutivePollErrors >= 6) {
+              writeStoredSession(variant, null);
+              sessionRef.current = null;
+              throw pollError;
+            }
+          }
         }
 
         if (cancelled) {
           return;
+        }
+
+        if (!data?.table || data?.playerStatus === "left") {
+          writeStoredSession(variant, null);
+          sessionRef.current = null;
+          throw new Error("Unable to assign a table for this session. Please try again.");
         }
 
         await waitForInitialLoadingDelay(loadingStartedAt);

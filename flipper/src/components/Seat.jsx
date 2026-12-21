@@ -415,7 +415,11 @@ export default function Seat({
       }}
       data-seat-id={seat.id || seat.playerId}
       data-seat-index={seat.seatIndex}
-      className={`absolute ${layout.wrapper}`}
+      className={`absolute ${layout.wrapper} ${
+        isFlipperVariant && isUser
+          ? "bottom-[19%]! sm:bottom-[15%]! desktop-landscape:bottom-[20%]!"
+          : ""
+      }`}
     >
       <div className="relative">
         <div
@@ -432,21 +436,26 @@ export default function Seat({
               const fanStyle = cardsRevealed
                 ? revealedCardStyles[Math.min(index, revealedCardStyles.length - 1)]
                 : null;
-              const cardStyle = card.hidden
-                ? layout.hiddenCardStyles?.[index] ?? layout.hiddenCardStyles?.[layout.hiddenCardStyles.length - 1]
-                : cardsRevealed
-                  ? fanStyle
-                  : hasVisibleCards
-                    ? layout.visibleCardStyles?.[index] ?? layout.visibleCardStyles?.[layout.visibleCardStyles.length - 1]
-                    : card.displayType === "public" || card.displayType === "flipper"
-                      ? revealedCardStyles[Math.min(index, revealedCardStyles.length - 1)]
-                      : undefined;
+              const cardStyle =
+                isUser && !cardsRevealed && card.displayType === "flipper"
+                  ? layout.hiddenCardStyles?.[index] ?? layout.hiddenCardStyles?.[layout.hiddenCardStyles.length - 1]
+                  : card.hidden
+                    ? layout.hiddenCardStyles?.[index] ?? layout.hiddenCardStyles?.[layout.hiddenCardStyles.length - 1]
+                    : cardsRevealed
+                      ? fanStyle
+                      : hasVisibleCards
+                        ? layout.visibleCardStyles?.[index] ?? layout.visibleCardStyles?.[layout.visibleCardStyles.length - 1]
+                        : card.displayType === "public" || card.displayType === "flipper"
+                          ? revealedCardStyles[Math.min(index, revealedCardStyles.length - 1)]
+                          : undefined;
               const opponentLtrOverlap =
                 index === 0
                   ? "ml-0"
-                  : cardsToRender.length >= 4
-                    ? "-ml-[0.9rem] sm:-ml-[0.95rem] desktop-landscape:-ml-[1.45rem]"
-                    : "-ml-[0.78rem] sm:-ml-[0.95rem] desktop-landscape:-ml-[1.1rem]";
+                  : isFlipperVariant && cardsToRender.length >= 4
+                    ? "-ml-[0.82rem] sm:-ml-[0.95rem] desktop-landscape:-ml-[1.45rem]"
+                    : cardsToRender.length >= 4
+                      ? "-ml-[0.9rem] sm:-ml-[0.95rem] desktop-landscape:-ml-[1.45rem]"
+                      : "-ml-[0.78rem] sm:-ml-[0.95rem] desktop-landscape:-ml-[1.1rem]";
 
               return (
               <div
@@ -462,7 +471,7 @@ export default function Seat({
                       ? ""
                       : layout.overlap,
                   dealingShiftClass,
-                  card.cardAccent === "flipper" && !cardsRevealed ? "ml-1.5 sm:ml-2" : "",
+                  !isUser && card.cardAccent === "flipper" && !cardsRevealed ? "ml-1.5 sm:ml-2" : "",
                 ].filter(Boolean).join(" ")}
                 style={
                   cardsRevealed && isUser && fanStyle
@@ -480,12 +489,12 @@ export default function Seat({
                   card={card}
                   revealed={card.displayType === "public" || card.displayType === "flipper" || (hasVisibleCards && shouldRevealCards)}
                   compact={!isUser}
-                  sizeVariant={isUser ? "default" : "opponent"}
+                  sizeVariant={isUser ? "default" : isFlipperVariant ? "opponent-flipper" : "opponent"}
                   className={
                     card.hidden
                       ? layout.hiddenCardClass
                       : card.cardAccent === "flipper"
-                        ? "ring-2 ring-[#4db8ff]/95 shadow-[0_0_12px_rgba(20,90,160,0.55)]"
+                        ? "shadow-[0_0_12px_rgba(20,90,160,0.45)]"
                         : card.cardAccent === "joker"
                           ? "ring-1 ring-[#7ef6eb]/80"
                           : card.cardAccent === "reserve"

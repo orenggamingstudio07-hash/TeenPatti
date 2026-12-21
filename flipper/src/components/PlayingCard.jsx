@@ -7,7 +7,6 @@ const suitMap = {
 
 const FLIPPER_FACE_STYLE = {
   background: "linear-gradient(180deg, #1a5fa8 0%, #0a2f5c 48%, #041828 100%)",
-  borderColor: "#4db8ff",
   color: "#ffffff",
 };
 
@@ -31,6 +30,11 @@ export default function PlayingCard({
       return hidden
         ? "h-[33px] w-[23px] sm:h-[38px] sm:w-[26px]"
         : "h-[33px] w-[23px] p-[1px] sm:h-[38px] sm:w-[26px]";
+    }
+    if (sizeVariant === "opponent-flipper") {
+      return hidden
+        ? "h-[34px] w-[24px] sm:h-[42px] sm:w-[29px] desktop-landscape:h-[64px] desktop-landscape:w-[44px]"
+        : "h-[38px] w-[26px] p-[2px] sm:h-[46px] sm:w-[32px] sm:p-[3px] desktop-landscape:h-[78px] desktop-landscape:w-[54px] desktop-landscape:p-[4px]";
     }
     if (sizeVariant === "opponent") {
       return hidden
@@ -56,7 +60,9 @@ export default function PlayingCard({
   })();
 
   const cornerTopClass =
-    sizeVariant === "opponent"
+    sizeVariant === "opponent-flipper"
+      ? "left-[2px] top-[1.5px] sm:left-[2.5px] sm:top-[2px] desktop-landscape:left-[4px] desktop-landscape:top-[3.5px]"
+      : sizeVariant === "opponent"
       ? "left-[2.5px] top-[2px] desktop-landscape:left-[4px] desktop-landscape:top-[3.5px]"
       : sizeVariant === "showdown"
         ? "left-[3px] top-[2.5px] sm:left-[4.5px] sm:top-[4px]"
@@ -67,7 +73,9 @@ export default function PlayingCard({
           : "left-[5px] top-[5px]";
 
   const cornerBottomClass =
-    sizeVariant === "opponent"
+    sizeVariant === "opponent-flipper"
+      ? "bottom-[1.5px] right-[2px] sm:bottom-[2px] sm:right-[2.5px] desktop-landscape:bottom-[3.5px] desktop-landscape:right-[4px]"
+      : sizeVariant === "opponent"
       ? "bottom-[2px] right-[2.5px] desktop-landscape:bottom-[3.5px] desktop-landscape:right-[4px]"
       : sizeVariant === "showdown"
         ? "bottom-[2.5px] right-[3px] sm:bottom-[4px] sm:right-[4.5px]"
@@ -82,6 +90,8 @@ export default function PlayingCard({
       ? "text-[6px] leading-none sm:text-[7px]"
       : sizeVariant === "showdown"
         ? "text-[9.5px] leading-none sm:text-[13px]"
+      : sizeVariant === "opponent-flipper"
+        ? "text-[6.5px] leading-none sm:text-[7.5px] desktop-landscape:text-[12px]"
       : sizeVariant === "opponent"
         ? "text-[7.5px] leading-none sm:text-[8.5px] desktop-landscape:text-[12px]"
         : compact
@@ -93,6 +103,8 @@ export default function PlayingCard({
       ? "text-[6px] leading-none sm:text-[7px]"
       : sizeVariant === "showdown"
         ? "text-[8px] leading-none sm:text-[10.5px]"
+      : sizeVariant === "opponent-flipper"
+        ? "text-[5.5px] leading-none sm:text-[6.5px] desktop-landscape:text-[9.5px]"
       : sizeVariant === "opponent"
         ? "text-[6px] leading-none sm:text-[7px] desktop-landscape:text-[9.5px]"
         : compact
@@ -104,6 +116,8 @@ export default function PlayingCard({
       ? "text-[9px] sm:text-[11px]"
       : sizeVariant === "showdown"
         ? "text-[1.05rem] sm:text-[1.45rem]"
+      : sizeVariant === "opponent-flipper"
+        ? "text-[0.6rem] sm:text-[0.74rem] desktop-landscape:text-[1.25rem]"
       : sizeVariant === "opponent"
         ? "text-[0.72rem] sm:text-[0.82rem] desktop-landscape:text-[1.25rem]"
         : compact
@@ -111,7 +125,7 @@ export default function PlayingCard({
           : "text-[1.45rem] sm:text-[1.65rem]";
 
   const surfaceClasses = isFlipperCard
-    ? "border-2 border-[#4db8ff] text-white"
+    ? "border-0 text-white"
     : isJokerCard
       ? "border-0 bg-[linear-gradient(180deg,#d9fffb_0%,#90eee5_100%)] text-[#053436]"
       : isReserveCard
@@ -136,6 +150,8 @@ export default function PlayingCard({
         ? "rounded-[5px]"
         : sizeVariant === "showdown"
           ? "rounded-[7px] sm:rounded-[9px]"
+        : sizeVariant === "opponent-flipper"
+          ? "rounded-[5px] desktop-landscape:rounded-[8px]"
         : sizeVariant === "opponent"
           ? "rounded-[6px] desktop-landscape:rounded-[8px]"
           : compact

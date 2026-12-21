@@ -25,31 +25,28 @@
       radial-gradient(ellipse 70% 50% at 100% 100%, rgba(120, 28, 18, 0.45) 0%, transparent 55%),
       radial-gradient(ellipse 60% 40% at 0% 80%, rgba(80, 12, 20, 0.5) 0%, transparent 50%),
       linear-gradient(180deg, #3a0810 0%, #1c0408 48%, #0e0204 100%);
-    --board-aspect: 0.7064;
-    --board-hud: 48px;
-    --board-controls: 108px;
-    --board-cards: 72px;
+    --board-aspect: 0.5631;
+    --board-hud: 0px;
+    --board-controls: 0px;
+    --board-cards: 0px;
     --board-min: 240px;
-    --board-max: min(96vw, 430px);
+    --board-max: 100vw;
     --board-column: 100%;
-    --board-lift: 12px;
-    --board-avail-h: calc(
-      100dvh - var(--board-hud) - var(--board-controls) - var(--board-cards) -
-        env(safe-area-inset-bottom)
-    );
+    --board-lift: 0px;
+    --board-avail-h: 100dvh;
   }
 
   @media (min-width: 640px) {
     :root {
-      --board-controls: 140px;
-      --board-max: min(72vw, 460px);
-      --board-lift: 8px;
+      --board-controls: 0px;
+      --board-max: 100vw;
+      --board-lift: 0px;
     }
   }
 
   @media (min-width: 1024px) and (min-height: 860px) {
     :root {
-      --board-max: min(48vw, 480px);
+      --board-max: min(56vw, 560px);
     }
   }
 

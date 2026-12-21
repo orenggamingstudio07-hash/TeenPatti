@@ -1134,9 +1134,9 @@ export default function CasinoTable({
         <TableCelebration title="You Win!" tone="win" />
       ) : null}
 
-      <div className="relative z-[20] mx-auto h-dvh w-full max-w-none overflow-x-hidden overflow-y-auto overscroll-y-contain desktop-landscape:overflow-hidden">
-        <div className="m-0 flex min-h-full w-full max-w-none flex-col px-0 pb-[calc(var(--board-controls)+env(safe-area-inset-bottom))] desktop-landscape:relative desktop-landscape:h-dvh">
-          <div className="sticky top-0 z-[40] -mx-3 px-3 pb-1 pt-[max(4px,env(safe-area-inset-top))] sm:mx-0 sm:px-0 sm:pb-3 sm:pt-[18px] desktop-landscape:pointer-events-none desktop-landscape:absolute desktop-landscape:inset-x-0 desktop-landscape:top-0 desktop-landscape:m-0 desktop-landscape:px-5 desktop-landscape:pb-0 desktop-landscape:pt-3.5 desktop-landscape:[&>div>*]:pointer-events-auto">
+      <div className="relative z-[20] mx-auto h-dvh w-full max-w-none overflow-hidden">
+        <div className="relative m-0 flex h-dvh w-full max-w-none flex-col px-0 pb-[calc(var(--board-controls)+env(safe-area-inset-bottom))]">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-[40] m-0 px-2 pb-0 pt-[max(8px,env(safe-area-inset-top))] sm:px-4 sm:pt-3.5 desktop-landscape:px-5 [&>div>*]:pointer-events-auto">
             <div className="relative flex items-center justify-between gap-1 sm:gap-2">
               <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                 <div className="relative shrink-0" onPointerDown={(event) => event.stopPropagation()}>
@@ -1227,14 +1227,14 @@ export default function CasinoTable({
 
           </div>
 
-          <div className="relative mx-auto -mt-[var(--board-lift)] flex min-h-0 w-full flex-auto items-stretch justify-center desktop-landscape:mt-0 desktop-landscape:h-[var(--board-avail-h)] desktop-landscape:items-center">
-          <div className="relative mx-auto aspect-auto h-[var(--board-avail-h)] max-h-[var(--board-avail-h)] min-h-[min(var(--board-avail-h),280px)] w-[min(100%,var(--board-max))] max-w-full desktop-landscape:aspect-[16/9] desktop-landscape:h-[min(var(--board-avail-h),calc(100vw*9/16))] desktop-landscape:min-h-0 desktop-landscape:w-[min(100vw,calc(var(--board-avail-h)*16/9))] desktop-landscape:flex-none desktop-landscape:rounded-[28px] desktop-landscape:shadow-[0_0_70px_rgba(0,0,0,0.72)]">
+          <div className="relative mx-auto flex h-full min-h-0 w-full flex-auto items-stretch justify-center desktop-landscape:mt-0 desktop-landscape:h-[var(--board-avail-h)] desktop-landscape:items-center">
+          <div className="relative mx-auto aspect-auto h-full max-h-full min-h-0 w-[min(100%,var(--board-max))] max-w-full desktop-landscape:aspect-[16/9] desktop-landscape:h-[min(var(--board-avail-h),calc(100vw*9/16))] desktop-landscape:min-h-0 desktop-landscape:w-[min(100vw,calc(var(--board-avail-h)*16/9))] desktop-landscape:flex-none desktop-landscape:rounded-[28px] desktop-landscape:shadow-[0_0_70px_rgba(0,0,0,0.72)]">
             <div ref={surfaceRef} className="relative aspect-auto h-full w-full [container-type:size]">
               <Image
                 src="/newAssets/portraitTable.webp"
                 alt="Teen Patti table"
                 fill
-                className="rounded-[24px] object-fill drop-shadow-[0_30px_50px_rgba(0,0,0,0.46)] desktop-landscape:hidden"
+                className="object-fill drop-shadow-[0_30px_50px_rgba(0,0,0,0.46)] desktop-landscape:hidden"
                 priority
               />
               <div className="pointer-events-none absolute inset-0 hidden overflow-hidden rounded-[28px] desktop-landscape:block">

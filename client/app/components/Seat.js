@@ -12,7 +12,7 @@ const avatarMap = {
 const seatLayouts = [
   {
     // 0 — user, bottom center
-    wrapper: "left-1/2 bottom-[14%] z-[24] w-[34%] min-w-[176px] max-w-[246px] -translate-x-1/2 sm:bottom-[10%] desktop-landscape:bottom-[20%]!",
+    wrapper: "left-1/2 bottom-[25%] z-[24] w-[34%] min-w-[176px] max-w-[246px] -translate-x-1/2 sm:bottom-[23%] desktop-landscape:bottom-[20%]!",
     avatarShell: "relative z-[22] mx-auto h-[clamp(40px,14cqw,84px)] w-[clamp(40px,14cqw,84px)] rounded-full border-[3px] border-[#2dd6cf] bg-[radial-gradient(circle_at_50%_32%,#66f8e0_0%,#1aa8a1_42%,#0d5558_100%)] p-[3px] shadow-[0_0_18px_rgba(74,243,223,0.32)] desktop-landscape:h-[clamp(50px,10.5cqh,80px)] desktop-landscape:w-[clamp(50px,10.5cqh,80px)]",
     avatarInner: "rounded-full border-[2px] border-[#f4db9f]",
     label: "relative z-[22] mt-[-10px] mx-auto w-fit min-w-[88px] rounded-[10px] border border-[#e0c97f] bg-[linear-gradient(180deg,#f9df8a_0%,#d3a93e_100%)] px-1.5 pt-0.5 pb-0 text-center text-[#5b3500] shadow-[0_10px_18px_rgba(0,0,0,0.28)]",
@@ -60,7 +60,7 @@ const seatLayouts = [
   },
   {
     // 2 — left-upper (x-axis pair)
-    wrapper: "left-[2%] top-[34%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:left-[10%] desktop-landscape:top-[53%] desktop-landscape:w-[112px] desktop-landscape:bottom-auto",
+    wrapper: "left-[2%] top-[38%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:left-[10%] desktop-landscape:top-[53%] desktop-landscape:w-[112px] desktop-landscape:bottom-auto",
     avatarShell: "mx-auto h-[clamp(30px,10.5cqw,62px)] w-[clamp(30px,10.5cqw,62px)] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] desktop-landscape:h-[clamp(40px,9.5cqh,68px)] desktop-landscape:w-[clamp(40px,9.5cqh,68px)]",
     avatarInner: "rounded-full border border-white/55",
     label: "mt-1 mx-auto w-fit min-w-[56px] rounded-[8px] border border-[#d8bd78] bg-[linear-gradient(180deg,#fee58d_0%,#d3a83b_100%)] px-1 py-0 text-center text-[#5b3500] shadow-[0_6px_10px_rgba(0,0,0,0.18)]",
@@ -84,7 +84,7 @@ const seatLayouts = [
   },
   {
     // 3 — right-upper (x-axis pair, opposite left-upper)
-    wrapper: "right-[2%] top-[34%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:right-[10%] desktop-landscape:top-[53%] desktop-landscape:w-[112px] desktop-landscape:bottom-auto",
+    wrapper: "right-[2%] top-[38%] z-[18] w-[20%] min-w-[92px] max-w-[122px] -translate-y-1/2 desktop-landscape:right-[10%] desktop-landscape:top-[53%] desktop-landscape:w-[112px] desktop-landscape:bottom-auto",
     avatarShell: "mx-auto h-[clamp(30px,10.5cqw,62px)] w-[clamp(30px,10.5cqw,62px)] rounded-full border-[2px] border-[#ffe3a2] bg-[linear-gradient(180deg,#f4be66_0%,#915d18_100%)] p-[2px] shadow-[0_8px_12px_rgba(0,0,0,0.24)] desktop-landscape:h-[clamp(40px,9.5cqh,68px)] desktop-landscape:w-[clamp(40px,9.5cqh,68px)]",
     avatarInner: "rounded-full border border-white/55",
     label: "mt-1 mx-auto w-fit min-w-[56px] rounded-[8px] border border-[#d8bd78] bg-[linear-gradient(180deg,#fee58d_0%,#d3a83b_100%)] px-1 py-0 text-center text-[#5b3500] shadow-[0_6px_10px_rgba(0,0,0,0.18)]",

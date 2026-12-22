@@ -22,7 +22,7 @@ internal class PublicBotDecisionEngine(
     private val simulationAdvisor = BotSimulationAdvisor(config, randomSource, policy)
     private val variantPolicies: List<BotVariantPolicy> =
         listOf(
-            Ak47BotPolicy(config),
+            Ak47BotPolicy(config, randomSource),
             MuflisBotPolicy(config),
             ClassicBotPolicy(config),
             FlipperBotPolicy(config),
@@ -32,7 +32,8 @@ internal class PublicBotDecisionEngine(
     private fun activeVariantPolicy(): BotVariantPolicy? =
         variantPolicies.firstOrNull { it.supports(config.variant.id) }
 
-    fun canChooseShow(round: RoundState?): Boolean = round != null && Engine.canShow(round)
+    fun canChooseShow(round: RoundState?): Boolean =
+        round != null && Engine.canShow(round) && Engine.getActiveSeats(round).all { it.seen }
 
     fun decideTurn(round: RoundState, seat: SeatState, actorIndex: Int): BotDecisionContext {
         val context = BotDecisionContext()
@@ -216,7 +217,7 @@ internal class PublicBotDecisionEngine(
         if (
             seat.seen &&
             (round.variantState?.showUnlocked != false) &&
-            (!(config.variant.showRequiresAllSeen) || Engine.getActiveSeats(round).all { it.seen }) &&
+            Engine.getActiveSeats(round).all { it.seen } &&
             canChooseShow(round) &&
             canPay(round, seat, context.showAmount)
         ) {

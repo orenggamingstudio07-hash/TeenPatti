@@ -108,8 +108,30 @@ function TabButton({ tab, active, onClick }) {
   );
 }
 
+function formatBetActionLabel(actionType) {
+  switch (String(actionType || "").toLowerCase()) {
+    case "boot":
+      return "Boot";
+    case "blind":
+      return "Blind";
+    case "chaal":
+      return "Chaal";
+    case "raise":
+      return "Raise";
+    case "sideshow-requested":
+    case "sideshow":
+      return "Side Show";
+    case "show":
+      return "Show";
+    default:
+      return actionType ? String(actionType).replace(/[-_]+/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase()) : "Bet";
+  }
+}
+
 function RoundHistoryCard({ item, currency = "INR", lang = "en" }) {
   const playerWon = item.outcome === "win";
+  const bets = Array.isArray(item.bets) ? item.bets : [];
+  const totalBetAmount = typeof item.totalBetAmount === "number" ? item.totalBetAmount : (item.yourContribution || 0);
 
   return (
     <article className="rounded-[22px] border border-[#e8b53c]/22 bg-[linear-gradient(180deg,rgba(90,16,24,0.92),rgba(36,6,12,0.96))] p-4 shadow-[0_18px_34px_rgba(0,0,0,0.24)]">
@@ -138,7 +160,7 @@ function RoundHistoryCard({ item, currency = "INR", lang = "en" }) {
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Metric label="Round ID" value={item.roundId || "—"} />
         <Metric label="Settled" value={formatTimestamp(item.settledAt, lang, currency)} />
-        <Metric label="Your Contribution" value={formatAmount(item.yourContribution, currency, lang)} tone="accent" />
+        <Metric label="Total Bet" value={formatAmount(totalBetAmount, currency, lang)} tone="accent" />
         <Metric label="Payout Credited" value={formatAmount(item.payout, currency, lang)} tone={playerWon ? "win" : "default"} />
         <Metric label="Table Pot" value={formatAmount(item.potAmount, currency, lang)} />
         <Metric label="Winning Hand" value={item.winningHand || "N/A"} />
@@ -148,6 +170,41 @@ function RoundHistoryCard({ item, currency = "INR", lang = "en" }) {
         <Metric label="Win Commission" value={formatAmount(item.winCommission, currency, lang)} />
         <Metric label="Casino Total" value={formatAmount(item.casinoCommissionTotal, currency, lang)} />
         <Metric label="Net Result" value={formatAmount(item.resultAmount, currency, lang)} tone={playerWon ? "win" : "loss"} />
+      </div>
+
+      <div className="mt-3 rounded-[16px] border border-[#e8b53c]/20 bg-[rgba(18,3,6,0.45)] p-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[9px] font-black uppercase tracking-[0.14em] text-[#ffe6a0]/70">
+            Bet Breakdown ({bets.length})
+          </span>
+          <span className="text-[10px] font-black uppercase tracking-[0.12em] text-[#ffe6a0]">
+            Total {formatAmount(totalBetAmount, currency, lang)}
+          </span>
+        </div>
+        {bets.length ? (
+          <ul className="mt-2.5 grid gap-1.5">
+            {bets.map((bet, index) => (
+              <li
+                key={`${bet.actionType}-${index}-${bet.timestamp || index}`}
+                className="flex items-center justify-between gap-2 rounded-[10px] border border-white/8 bg-[rgba(90,16,24,0.28)] px-2.5 py-1.5 text-[11px]"
+              >
+                <span className="flex items-center gap-2 font-semibold text-white/82">
+                  <span className="text-[9px] font-black text-[#ffe6a0]/55">#{index + 1}</span>
+                  <span>{formatBetActionLabel(bet.actionType)}</span>
+                </span>
+                <span className="font-black text-[#ffe6a0]">{formatAmount(bet.amount, currency, lang)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-[11px] font-medium text-white/50">
+            Per-bet details unavailable for this round.
+          </p>
+        )}
+        <div className="mt-2.5 flex items-center justify-between border-t border-[#e8b53c]/16 pt-2 text-[11px] font-black">
+          <span className="uppercase tracking-[0.1em] text-white/70">Total Bet Amount</span>
+          <span className="text-[#ffe6a0]">{formatAmount(totalBetAmount, currency, lang)}</span>
+        </div>
       </div>
     </article>
   );

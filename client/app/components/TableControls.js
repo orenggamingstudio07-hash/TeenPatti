@@ -289,7 +289,15 @@ export default function TableControls({
     (viewerLegalActions.has("chaal") || viewerLegalActions.has("raise"));
   const canSideshow =
     isTurn && viewerLegalActions.has("sideshow") && !hasPendingSideShow;
-  const canShow = isTurn && viewerLegalActions.has("show") && activePlayers === 2 && canAffordCall;
+  const allActiveSeen = (round?.seats || seats || [])
+    .filter((seat) => seat && seat.active !== false && !seat.packed)
+    .every((seat) => Boolean(seat.seen));
+  const canShow =
+    isTurn &&
+    viewerLegalActions.has("show") &&
+    activePlayers === 2 &&
+    allActiveSeen &&
+    canAffordCall;
   const canUseSideAction = canShow || canSideshow;
   const actionBlocked = hasPendingSideShow || sideShowViewerRole === "target" || paused;
   const controlsDisabled = acting || actionBlocked;

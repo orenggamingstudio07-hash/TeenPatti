@@ -47,11 +47,19 @@ internal class PlatformWalletService @Autowired constructor(
         var hasMore: Boolean = false
     }
 
+    internal class RoundBetBreakdownItem {
+        var actionType: String = ""
+        var amount: Int = 0
+        var timestamp: String? = null
+    }
+
     internal class PlatformRoundHistoryItem {
         var roundId: String = ""
         var outcome: String = ""
         var resultAmount: Int = 0
         var yourContribution: Int = 0
+        var totalBetAmount: Int = 0
+        var bets: List<RoundBetBreakdownItem> = emptyList()
         var payout: Int = 0
         var dealerTip: Int = 0
         var potAmount: Int = 0
@@ -833,11 +841,48 @@ internal class PlatformWalletService @Autowired constructor(
     private fun RoundHistoryEntry.toPlatformRoundHistoryItem(playerIds: List<String>): PlatformRoundHistoryItem? {
         val participant = participants.firstOrNull { playerIds.contains(it.id) } ?: return null
         val playerWon = winner?.id == participant.id
+        val betBreakdown = mutableListOf<RoundBetBreakdownItem>()
+        val bootEntry = actionLog.firstOrNull { it.actionType == "boot" && it.amount > 0 }
+        val inferredBootAmount =
+            when {
+                bootEntry != null -> bootEntry.amount
+                participants.isNotEmpty() && bootContributionTotal > 0 -> bootContributionTotal / participants.size
+                else -> 0
+            }
+        if (inferredBootAmount > 0 && participant.totalContributed >= inferredBootAmount) {
+            betBreakdown.add(
+                RoundBetBreakdownItem().also {
+                    it.actionType = "boot"
+                    it.amount = inferredBootAmount
+                    it.timestamp = bootEntry?.timestamp ?: startedAt
+                },
+            )
+        }
+        actionLog
+            .filter { entry ->
+                entry.playerId == participant.id &&
+                    entry.amount > 0 &&
+                    entry.actionType != "dealer_tip" &&
+                    entry.actionType != "boot"
+            }
+            .forEach { entry ->
+                betBreakdown.add(
+                    RoundBetBreakdownItem().also {
+                        it.actionType = entry.actionType
+                        it.amount = entry.amount
+                        it.timestamp = entry.timestamp
+                    },
+                )
+            }
+        val betsSum = betBreakdown.sumOf { it.amount }
+        val totalBetAmount = if (betsSum > 0) maxOf(betsSum, participant.totalContributed) else participant.totalContributed
         return PlatformRoundHistoryItem().also { item ->
             item.roundId = id
             item.outcome = if (playerWon) "win" else "loss"
             item.resultAmount = if (playerWon) payout else participant.totalContributed
             item.yourContribution = participant.totalContributed
+            item.totalBetAmount = totalBetAmount
+            item.bets = betBreakdown
             item.payout = if (playerWon) payout else 0
             item.dealerTip = if (playerWon) dealerTip else 0
             item.potAmount = potAmount

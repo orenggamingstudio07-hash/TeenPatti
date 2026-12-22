@@ -337,8 +337,6 @@ internal class RoundTableService(
         val activeSeats = Engine.getActiveSeats(round)
         if (activeSeats.size == 1) {
             finishRound(activeSeats.first(), note)
-        } else if (finishBotsOnlyShowdown(round)) {
-            return
         } else if (actorIndex == round.activePlayerIndex) {
             advanceTurn(actorIndex)
             updateVariantProgressAfterTurn(round, seat.id)
@@ -803,12 +801,13 @@ internal class RoundTableService(
 
     private fun finishBotsOnlyShowdown(round: RoundState): Boolean {
         val activeSeats = Engine.getActiveSeats(round)
-        if (activeSeats.size < 2 || activeSeats.any { !it.isBot }) {
+        if (activeSeats.size != 2 || activeSeats.any { !it.isBot }) {
             return false
         }
         round.pendingSideShow = null
+        val actorSeat = round.seats.getOrNull(round.activePlayerIndex) ?: activeSeats.first()
         val winner = Engine.resolveWinner(activeSeats, round, config)
-        logAction(winner.id, "show", 0, "Showdown complete among remaining bots.")
+        logAction(actorSeat.id, "show", 0, "${actorSeat.name} called show.")
         finishRound(winner, "Showdown complete.")
         return true
     }
@@ -850,7 +849,7 @@ internal class RoundTableService(
         if (config.variant.showUnlockCycle > 0 && round.variantState?.showUnlocked != true) {
             return false
         }
-        if (config.variant.showRequiresAllSeen && !allActivePlayersSeen(round)) {
+        if (!allActivePlayersSeen(round)) {
             return false
         }
         return true
@@ -1033,9 +1032,6 @@ internal class RoundTableService(
         val activeSeats = Engine.getActiveSeats(state.round!!)
         if (activeSeats.size == 1) {
             finishRound(activeSeats.first(), "All other players packed.")
-            return
-        }
-        if (finishBotsOnlyShowdown(state.round!!)) {
             return
         }
         state.round!!.message = note
@@ -1506,9 +1502,6 @@ internal class RoundTableService(
             finishRound(activeSeats.first(), "Sideshow left one player standing.")
             return
         }
-        if (finishBotsOnlyShowdown(round)) {
-            return
-        }
         round.message = "${loser.name} lost the side show."
         advanceTurn(if (requesterIndex >= 0) requesterIndex else actorIndex)
         updateVariantProgressAfterTurn(round, requester.id)
@@ -1667,9 +1660,6 @@ internal class RoundTableService(
             finishRound(activeSeats.first(), "${seat.name} timed out.")
             return
         }
-        if (finishBotsOnlyShowdown(round)) {
-            return
-        }
         round.message = "${seat.name} ran out of time and packed."
         advanceTurn(actorIndex)
         updateVariantProgressAfterTurn(round, seat.id)
@@ -1784,7 +1774,7 @@ internal class RoundTableService(
             val evaluation = Engine.evaluateSeatHand(seat, round, config)
             if (config.variant.id.equals("ak47", ignoreCase = true) &&
                 evaluation.category in 1..3 &&
-                Engine.canShow(round)
+                canShow(round, seat)
             ) {
                 return "show"
             }
@@ -1835,7 +1825,9 @@ internal class RoundTableService(
         if (useExpertPublicBotPolicy()) {
             publicBotDecisionEngine.canChooseShow(round)
         } else {
-            Engine.getActiveSeats(round).size == 2 && countCompletedNonBootActions(round) >= 4
+            Engine.getActiveSeats(round).size == 2 &&
+                allActivePlayersSeen(round) &&
+                countCompletedNonBootActions(round) >= 4
         }
 
     private fun countCompletedNonBootActions(round: RoundState): Int = round.actionLog.count { it.actionType != "boot" }

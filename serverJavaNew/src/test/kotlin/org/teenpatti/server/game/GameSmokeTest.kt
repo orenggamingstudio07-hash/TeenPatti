@@ -150,26 +150,83 @@ internal class GameSmokeTest {
     }
 
     @Test
-    fun ak47SeenBotRaisesTrailPureSequenceAndSequence() {
-        listOf(
-            Triple(listOf(card("9", "hearts"), card("9", "clubs"), card("9", "diamonds")), "Trail", "raise"),
-            Triple(listOf(card("8", "hearts"), card("9", "hearts"), card("10", "hearts")), "Pure Sequence", "raise"),
-            Triple(listOf(card("8", "hearts"), card("9", "clubs"), card("10", "diamonds")), "Sequence", "chaal"),
-        ).forEach { (cards, expectedLabel, expectedAction) ->
-            val service = roundService(config = testGameConfig("ak47"))
+    fun ak47SeenBotMixesTrailPureSequenceAndSequenceNaturally() {
+        val trailCards = listOf(card("9", "hearts"), card("9", "clubs"), card("9", "diamonds"))
+        val pureSeqCards = listOf(card("8", "hearts"), card("9", "hearts"), card("10", "hearts"))
+        val seqCards = listOf(card("8", "hearts"), card("9", "clubs"), card("10", "diamonds"))
+
+        // Trail: mixes chaal (roll < 0.55) and raise (roll >= 0.55)
+        listOf(0.2 to "chaal", 0.8 to "raise").forEach { (roll, expectedAction) ->
+            val service = roundService(config = testGameConfig("ak47"), randomSource = SequenceRandomSource(roll))
             service.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
             service.state.round!!.status = "active"
             setActivePlayer(service, "public-bot-1")
             val bot = seat(service, "public-bot-1")
             bot.seen = true
-            setSeatCards(bot, *cards.toTypedArray())
+            setSeatCards(bot, *trailCards.toTypedArray())
             setSeatCards(seat(service, "player-1"), card("2", "spades"), card("6", "diamonds"), card("J", "clubs"))
 
             val decision = invokeDecideBotDecision(service, bot)
             val evaluation = org.teenpatti.server.game.Engine.evaluateSeatHand(bot, service.state.round!!, testGameConfig("ak47"))
-            assertEquals(expectedLabel, evaluation.label)
+            assertEquals("Trail", evaluation.label)
             assertEquals(expectedAction, decision.chosenAction)
         }
+
+        // Pure Sequence (multiway, previous active player seen -> sideshow legal): mixes chaal, sideshow, raise
+        listOf(0.2 to "chaal", 0.5 to "sideshow", 0.85 to "raise").forEach { (roll, expectedAction) ->
+            val service = roundService(config = testGameConfig("ak47"), randomSource = SequenceRandomSource(roll))
+            service.startRound(
+                listOf(
+                    participant("player-1", "Alpha"),
+                    botParticipant("public-bot-1", "Guest_100001", "raj"),
+                    participant("player-2", "Bravo"),
+                ),
+            )
+            service.state.round!!.status = "active"
+            seat(service, "player-1").seen = true
+            setActivePlayer(service, "public-bot-1")
+            val bot = seat(service, "public-bot-1")
+            bot.seen = true
+            setSeatCards(bot, *pureSeqCards.toTypedArray())
+            setSeatCards(seat(service, "player-1"), card("2", "spades"), card("6", "diamonds"), card("J", "clubs"))
+
+            val decision = invokeDecideBotDecision(service, bot)
+            val evaluation = org.teenpatti.server.game.Engine.evaluateSeatHand(bot, service.state.round!!, testGameConfig("ak47"))
+            assertEquals("Pure Sequence", evaluation.label)
+            assertEquals(expectedAction, decision.chosenAction)
+        }
+
+        // Pure Sequence (heads-up -> no sideshow): mixes chaal and raise
+        listOf(0.2 to "chaal", 0.8 to "raise").forEach { (roll, expectedAction) ->
+            val service = roundService(config = testGameConfig("ak47"), randomSource = SequenceRandomSource(roll))
+            service.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
+            service.state.round!!.status = "active"
+            setActivePlayer(service, "public-bot-1")
+            val bot = seat(service, "public-bot-1")
+            bot.seen = true
+            setSeatCards(bot, *pureSeqCards.toTypedArray())
+            setSeatCards(seat(service, "player-1"), card("2", "spades"), card("6", "diamonds"), card("J", "clubs"))
+
+            val decision = invokeDecideBotDecision(service, bot)
+            val evaluation = org.teenpatti.server.game.Engine.evaluateSeatHand(bot, service.state.round!!, testGameConfig("ak47"))
+            assertEquals("Pure Sequence", evaluation.label)
+            assertEquals(expectedAction, decision.chosenAction)
+        }
+
+        // Sequence: still plays chaal only
+        val service = roundService(config = testGameConfig("ak47"), randomSource = SequenceRandomSource(0.9))
+        service.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
+        service.state.round!!.status = "active"
+        setActivePlayer(service, "public-bot-1")
+        val bot = seat(service, "public-bot-1")
+        bot.seen = true
+        setSeatCards(bot, *seqCards.toTypedArray())
+        setSeatCards(seat(service, "player-1"), card("2", "spades"), card("6", "diamonds"), card("J", "clubs"))
+
+        val decision = invokeDecideBotDecision(service, bot)
+        val evaluation = org.teenpatti.server.game.Engine.evaluateSeatHand(bot, service.state.round!!, testGameConfig("ak47"))
+        assertEquals("Sequence", evaluation.label)
+        assertEquals("chaal", decision.chosenAction)
     }
 
     @Test
@@ -761,6 +818,7 @@ internal class GameSmokeTest {
         setActivePlayer(service, "public-bot-1")
         val botSeat = seat(service, "public-bot-1")
         botSeat.seen = true
+        seat(service, "player-1").seen = true
         botSeat.balance = 2_500
         service.state.round!!.potAmount = 4_000
         setSeatCards(botSeat, card("A", "spades"), card("A", "hearts"), card("K", "clubs"))
@@ -1807,32 +1865,75 @@ internal class GameSmokeTest {
     }
 
     @Test
-    fun packingLastHumanTriggersImmediateShowdownAmongRemainingBots() {
-        val service = roundService()
+    fun humanPackDoesNotEndRoundEarlyWhenMoreThanTwoBotsRemainAndBotsShowAtTwo() {
+        val clock = MutableClock()
+        val scheduler = CapturingScheduler()
+        val service = roundService(clock = clock, scheduler = scheduler)
         service.startRound(
             listOf(
-                participant("player-1", "Alpha"),
-                botParticipant("bot-1", "BotOne", "raj"),
-                botParticipant("bot-2", "BotTwo", "maya"),
-                botParticipant("bot-3", "BotThree", "ace"),
+                participant("player-1", "Human"),
+                botParticipant("bot-1", "Bot One", "raj"),
+                botParticipant("bot-2", "Bot Two", "captain"),
+                botParticipant("bot-3", "Bot Three", "maya"),
             ),
         )
-        service.state.round!!.status = "active"
         val round = service.state.round!!
-        setSeatCards(seat(service, "bot-1"), card("2", "spades"), card("7", "hearts"), card("9", "clubs"))
-        setSeatCards(seat(service, "bot-2"), card("K", "spades"), card("K", "hearts"), card("K", "clubs"))
-        setSeatCards(seat(service, "bot-3"), card("A", "diamonds"), card("Q", "spades"), card("4", "hearts"))
-        setActivePlayer(service, "player-1")
+        round.status = "active"
+        round.activePlayerIndex = 0
+        setSeatCards(seat(service, "bot-1"), card("A", "spades"), card("A", "hearts"), card("K", "clubs"))
+        setSeatCards(seat(service, "bot-2"), card("Q", "spades"), card("J", "hearts"), card("9", "clubs"))
+        setSeatCards(seat(service, "bot-3"), card("2", "spades"), card("5", "hearts"), card("7", "clubs"))
 
-        val potBeforePack = round.potAmount
+        // Human packs with 3 bots still active -> game must stay active (no premature showdown).
         service.performAction("player-1", "pack", emptyMap())
+        assertEquals("active", round.status)
+        assertNull(round.result)
+        assertEquals(3, Engine.getActiveSeats(round).size)
 
+        // Running bot-1's turn with 3 bots left must NOT trigger finishBotsOnlyShowdown.
+        scheduler.runLast()
+        assertEquals("active", round.status)
+
+        // Pack bot-3 so only 2 bots remain active; pack itself must not synchronously end the round.
+        round.activePlayerIndex = 3
+        service.performAction("bot-3", "pack", emptyMap())
+        assertEquals("active", round.status)
+        assertEquals(2, Engine.getActiveSeats(round).size)
+
+        // On the next bot's scheduled turn, the 2 remaining bots perform a Show and end the round.
+        scheduler.runLast()
         assertEquals("complete", round.status)
         assertNotNull(round.result)
-        assertEquals("bot-2", round.result!!.winnerId)
-        assertEquals("Trail", round.result!!.winningHand)
-        assertFalse(round.result!!.potLimitReached)
-        assertEquals(potBeforePack, round.potAmount)
+        assertEquals("bot-1", round.result!!.winnerId)
+    }
+
+    @Test
+    fun humanPackWithTwoBotsRemainingDefersShowUntilBotTurn() {
+        val clock = MutableClock()
+        val scheduler = CapturingScheduler()
+        val service = roundService(clock = clock, scheduler = scheduler)
+        service.startRound(
+            listOf(
+                participant("player-1", "Human"),
+                botParticipant("bot-1", "Bot One", "raj"),
+                botParticipant("bot-2", "Bot Two", "captain"),
+            ),
+        )
+        val round = service.state.round!!
+        round.status = "active"
+        round.activePlayerIndex = 0
+        setSeatCards(seat(service, "bot-1"), card("A", "spades"), card("K", "spades"), card("Q", "spades"))
+        setSeatCards(seat(service, "bot-2"), card("4", "clubs"), card("8", "diamonds"), card("9", "hearts"))
+
+        service.performAction("player-1", "pack", emptyMap())
+        assertEquals("active", round.status)
+        assertNull(round.result)
+        assertEquals(2, Engine.getActiveSeats(round).size)
+
+        scheduler.runLast()
+        assertEquals("complete", round.status)
+        assertEquals("bot-1", round.result!!.winnerId)
+        assertEquals("show", round.lastAction?.actionType)
     }
 
     @Test
@@ -1854,5 +1955,38 @@ internal class GameSmokeTest {
 
         assertEquals("active", round.status)
         assertNull(round.result)
+    }
+
+    @Test
+    fun headsUpShowIsLockedWhileOpponentIsStillBlindAcrossStandardVariants() {
+        listOf("classic", "ak47", "muflis", "flipper").forEach { variantId ->
+            val service = roundService(config = testGameConfig(variantId))
+            service.startRound(listOf(participant("player-1", "Alpha"), participant("player-2", "Bravo")))
+            val round = service.state.round!!
+            round.status = "active"
+            val first = seat(service, "player-1")
+            val second = seat(service, "player-2")
+            first.seen = true
+            second.seen = false
+            setActivePlayer(service, first.id)
+
+            @Suppress("UNCHECKED_CAST")
+            val blindOpponentRound = service.getTableState(first.id)["round"] as Map<String, Any?>
+            @Suppress("UNCHECKED_CAST")
+            val legalWhileBlind = blindOpponentRound["viewerLegalActions"] as List<String>
+            assertFalse(legalWhileBlind.contains("show"), "Expected show to be locked while opponent is blind in $variantId")
+
+            assertThrows(IllegalStateException::class.java) {
+                service.performAction(first.id, "show", emptyMap())
+            }
+
+            // Once opponent sees their cards, show unlocks for the seen player.
+            second.seen = true
+            @Suppress("UNCHECKED_CAST")
+            val seenOpponentRound = service.getTableState(first.id)["round"] as Map<String, Any?>
+            @Suppress("UNCHECKED_CAST")
+            val legalAfterSeen = seenOpponentRound["viewerLegalActions"] as List<String>
+            assertTrue(legalAfterSeen.contains("show"), "Expected show to unlock once opponent is seen in $variantId")
+        }
     }
 }

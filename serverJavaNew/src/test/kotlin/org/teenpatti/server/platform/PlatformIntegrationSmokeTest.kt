@@ -20,6 +20,7 @@ import org.teenpatti.server.common.AppException
 import org.teenpatti.server.common.ScheduledTask
 import org.teenpatti.server.common.Scheduler
 import org.teenpatti.server.config.AppEnvironment
+import org.teenpatti.server.game.ActionLogEntry
 import org.teenpatti.server.game.NoOpPlayerPresence
 import org.teenpatti.server.game.NoOpPublicTableRealtimeGateway
 import org.teenpatti.server.game.RoundHistoryEntry
@@ -548,7 +549,17 @@ internal class PlatformIntegrationSmokeTest {
             walletRepository.save(walletTransaction("debit-1", "platform-user", "debit", "2026-01-01T00:00:00Z", "Boot debited", roundId = "round-1"))
             walletRepository.save(walletTransaction("credit-1", "platform-user", "credit", "2026-01-04T00:00:00Z", "Payout credited", roundId = "round-2"))
             roundRepository.appendRound(roundHistoryEntry("round-1", "player-platform-user", false, 1200, 0, 0))
-            roundRepository.appendRound(roundHistoryEntry("round-2", "player-platform-user", true, 1600, 4000, 300))
+            roundRepository.appendRound(
+                roundHistoryEntry("round-2", "player-platform-user", true, 1600, 4000, 300).also { entry ->
+                    entry.bootContributionTotal = 200
+                    entry.actionLog.add(ActionLogEntry().also { it.playerId = "system"; it.actionType = "boot"; it.amount = 100; it.timestamp = "2026-01-04T00:00:00Z" })
+                    entry.actionLog.add(ActionLogEntry().also { it.playerId = "player-platform-user"; it.actionType = "blind"; it.amount = 200; it.timestamp = "2026-01-04T00:00:05Z" })
+                    entry.actionLog.add(ActionLogEntry().also { it.playerId = "opponent-1"; it.actionType = "chaal"; it.amount = 400; it.timestamp = "2026-01-04T00:00:10Z" })
+                    entry.actionLog.add(ActionLogEntry().also { it.playerId = "player-platform-user"; it.actionType = "chaal"; it.amount = 400; it.timestamp = "2026-01-04T00:00:15Z" })
+                    entry.actionLog.add(ActionLogEntry().also { it.playerId = "player-platform-user"; it.actionType = "raise"; it.amount = 900; it.timestamp = "2026-01-04T00:00:20Z" })
+                    entry.actionLog.add(ActionLogEntry().also { it.playerId = "player-platform-user"; it.actionType = "dealer_tip"; it.amount = 300; it.timestamp = "2026-01-04T00:00:25Z" })
+                },
+            )
             val controller =
                 platformController(
                     server.baseUrl(),
@@ -576,6 +587,11 @@ internal class PlatformIntegrationSmokeTest {
             assertEquals("win", rounds.items[0].outcome)
             assertEquals(4000, rounds.items[0].resultAmount)
             assertEquals(300, rounds.items[0].dealerTip)
+            assertEquals(1600, rounds.items[0].totalBetAmount)
+            assertEquals(listOf("boot", "blind", "chaal", "raise"), rounds.items[0].bets.map { it.actionType })
+            assertEquals(listOf(100, 200, 400, 900), rounds.items[0].bets.map { it.amount })
+            assertEquals(1200, rounds.items[1].totalBetAmount)
+            assertEquals(emptyList<String>(), rounds.items[1].bets.map { it.actionType })
         }
     }
 

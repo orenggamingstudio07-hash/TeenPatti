@@ -1,5 +1,6 @@
 package org.teenpatti.server.publictable.bots
 
+import org.teenpatti.server.common.RandomSource
 import org.teenpatti.server.config.GameConfig
 import org.teenpatti.server.game.RoundState
 import org.teenpatti.server.game.SeatState
@@ -8,13 +9,15 @@ import org.teenpatti.server.publictable.BotDecisionContext
 /**
  * AK47 seen-hand policy:
  * - Color / Pair / High Card → show heads-up when legal, otherwise pack
- * - Trail / Pure Sequence → 2x raise
+ * - Trail → mix of chaal and raise for natural play
+ * - Pure Sequence → mix of chaal, raise, and side show (when legal)
  * - Sequence → chaal only
  *
  * Unseen: always see on first available turn.
  */
 internal class Ak47BotPolicy(
     private val config: GameConfig,
+    private val randomSource: RandomSource,
 ) : BotVariantPolicy {
     override fun supports(variantId: String): Boolean = variantId.equals("ak47", ignoreCase = true)
 
@@ -37,20 +40,53 @@ internal class Ak47BotPolicy(
         val evaluation = BotDecisionSupport.evaluateOwnSeenHand(config, seat, context.visibleState)
         context.winProbability = 0.0
         val label = evaluation.label.ifBlank { "category-${evaluation.category}" }
+        val canSideShow = context.legalActions.contains("sideshow")
 
         BotDecisionSupport.addScore(context, "pack", 0.0, 0.0, 0.0, "AK47 pack option.")
         BotDecisionSupport.addScore(context, "chaal", 0.0, 0.0, 0.0, "AK47 chaal option.")
         BotDecisionSupport.addScore(context, "raise", 0.0, 0.0, 0.0, "AK47 raise option.")
+        BotDecisionSupport.addScore(context, "sideshow", 0.0, 0.0, 0.0, "AK47 sideshow option.")
         BotDecisionSupport.addScore(context, "show", 0.0, 0.0, 0.0, "AK47 show option.")
 
         when (evaluation.category) {
-            6, 5 -> {
-                context.chosenAction = BotDecisionSupport.firstLegal(context, "raise", "chaal", "pack")
-                context.rationale =
-                    if (context.chosenAction == "raise") {
-                        "AK47: $label plays a 2x raise after seeing cards."
+            6 -> {
+                val roll = randomSource.nextDouble()
+                context.chosenAction =
+                    if (roll < 0.55) {
+                        BotDecisionSupport.firstLegal(context, "chaal", "raise", "pack")
                     } else {
-                        "AK47: $label wanted a 2x raise, so the bot used the strongest legal continue."
+                        BotDecisionSupport.firstLegal(context, "raise", "chaal", "pack")
+                    }
+                context.rationale =
+                    when (context.chosenAction) {
+                        "raise" -> "AK47: $label mixes in a raise after seeing cards."
+                        "chaal" -> "AK47: $label plays chaal to keep the betting natural."
+                        else -> "AK47: $label used the strongest legal continue."
+                    }
+            }
+
+            5 -> {
+                val roll = randomSource.nextDouble()
+                context.chosenAction =
+                    if (canSideShow) {
+                        when {
+                            roll < 0.40 -> BotDecisionSupport.firstLegal(context, "chaal", "raise", "pack")
+                            roll < 0.70 -> BotDecisionSupport.firstLegal(context, "sideshow", "chaal", "raise", "pack")
+                            else -> BotDecisionSupport.firstLegal(context, "raise", "chaal", "pack")
+                        }
+                    } else {
+                        if (roll < 0.55) {
+                            BotDecisionSupport.firstLegal(context, "chaal", "raise", "pack")
+                        } else {
+                            BotDecisionSupport.firstLegal(context, "raise", "chaal", "pack")
+                        }
+                    }
+                context.rationale =
+                    when (context.chosenAction) {
+                        "sideshow" -> "AK47: $label requests a side show."
+                        "raise" -> "AK47: $label mixes in a raise after seeing cards."
+                        "chaal" -> "AK47: $label plays chaal to keep the betting natural."
+                        else -> "AK47: $label used the strongest legal continue."
                     }
             }
 

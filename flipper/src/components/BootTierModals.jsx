@@ -22,7 +22,7 @@ export function TableStakeModal({
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Select stakes for ${variantLabel}`}
@@ -34,13 +34,13 @@ export function TableStakeModal({
         aria-label="Close table selector"
       />
 
-      <div className="relative z-[1] w-full max-w-[460px] overflow-hidden rounded-[26px] border border-[#f5d37a]/42 bg-[radial-gradient(circle_at_50%_0%,rgba(168,28,40,0.45),transparent_58%),linear-gradient(180deg,rgba(58,10,16,0.98)_0%,rgba(18,3,6,0.99)_100%)] text-[#fff5df] shadow-[0_32px_72px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,232,160,0.24)]">
-        <div className="flex items-start justify-between gap-3 border-b border-[#f5d37a]/18 px-5 pb-4 pt-5">
+      <div className="relative z-[1] flex max-h-[calc(100dvh-24px)] w-full max-w-[440px] flex-col overflow-hidden rounded-[22px] border border-[#f5d37a]/42 bg-[radial-gradient(circle_at_50%_0%,rgba(168,28,40,0.45),transparent_58%),linear-gradient(180deg,rgba(58,10,16,0.98)_0%,rgba(18,3,6,0.99)_100%)] text-[#fff5df] shadow-[0_32px_72px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,232,160,0.24)] sm:max-h-[calc(100dvh-32px)] sm:rounded-[26px]">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#f5d37a]/18 px-4 pb-3 pt-4 sm:px-5 sm:pb-4 sm:pt-5">
           <div>
             <span className="inline-block rounded-full border border-[#f5d37a]/35 bg-black/40 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-[0.18em] text-[#ffe599]">
               {variantLabel}
             </span>
-            <h2 className="mt-2 m-0 text-[1.25rem] font-black tracking-[-0.01em] text-[#fff6df]">
+            <h2 className="mt-1.5 m-0 text-[1.1rem] font-black tracking-[-0.01em] text-[#fff6df] sm:mt-2 sm:text-[1.25rem]">
               Select Table Stakes
             </h2>
           </div>
@@ -54,15 +54,15 @@ export function TableStakeModal({
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-2 bg-black/28 px-5 py-2.5 text-[11px]">
+        <div className="flex shrink-0 items-center justify-between gap-2 bg-black/28 px-4 py-2 text-[11px] sm:px-5 sm:py-2.5">
           <span className="font-bold uppercase tracking-[0.12em] text-white/58">Your Balance</span>
           <strong className="font-black tracking-[0.02em] text-[#ffecab] tabular-nums">
             {typeof balance === "number" ? formatShortNumber(balance, currency, lang) : "—"}
           </strong>
         </div>
 
-        <div className="max-h-[58dvh] overflow-y-auto px-5 py-4">
-          <div className="grid gap-2.5">
+        <div className="min-h-0 px-3.5 py-3 sm:px-5 sm:py-4">
+          <div className="grid gap-2 sm:gap-2.5">
             {tiers.map((tier) => {
               const minRequired =
                 typeof tier.minBalanceRequired === "number"
@@ -78,15 +78,15 @@ export function TableStakeModal({
                   key={`${tier.bootAmount}-${tier.maxPotAmount}`}
                   type="button"
                   onClick={() => onSelectTier(tier)}
-                  className={`group flex w-full cursor-pointer items-center justify-between gap-3 rounded-[16px] border px-4 py-3 text-left transition active:translate-y-[1px] ${
+                  className={`group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-[14px] border px-3 py-2 text-left transition active:translate-y-[1px] sm:gap-3 sm:rounded-[16px] sm:px-4 sm:py-3 ${
                     isLocked
                       ? "border-[#ff9d7a]/26 bg-[linear-gradient(180deg,rgba(62,18,20,0.68),rgba(28,8,10,0.82))] hover:border-[#ffb394]/45"
                       : "border-[#f5d37a]/30 bg-[linear-gradient(180deg,rgba(104,22,30,0.72),rgba(42,8,12,0.86))] hover:border-[#ffe28a]/75 hover:bg-[linear-gradient(180deg,rgba(132,28,38,0.85),rgba(56,10,16,0.92))]"
                   }`}
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                     <div
-                      className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 text-[12px] font-black shadow-[0_6px_14px_rgba(0,0,0,0.38)] ${
+                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 text-[11px] font-black shadow-[0_6px_14px_rgba(0,0,0,0.38)] sm:h-11 sm:w-11 sm:text-[12px] ${
                         isLocked
                           ? "border-[#ffaa8c]/45 bg-[linear-gradient(180deg,#6e2620,#3b110f)] text-[#ffd0c2]"
                           : "border-[#ffe599] bg-[linear-gradient(180deg,#f5c95e_0%,#b57410_100%)] text-[#361b00]"
@@ -95,8 +95,8 @@ export function TableStakeModal({
                       {formatShortNumber(tier.bootAmount, currency, lang)}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <strong className="text-[14px] font-black text-[#fff6df]">
+                      <div className="flex items-center gap-1.5 sm:gap-2">
+                        <strong className="text-[13px] font-black leading-tight text-[#fff6df] sm:text-[14px]">
                           Boot {formatShortNumber(tier.bootAmount, currency, lang)}
                         </strong>
                         {isLocked ? (
@@ -105,7 +105,7 @@ export function TableStakeModal({
                           </span>
                         ) : null}
                       </div>
-                      <span className="mt-0.5 block text-[11px] font-semibold text-white/66">
+                      <span className="mt-0.5 block text-[10.5px] font-semibold leading-tight text-white/66 sm:text-[11px]">
                         Max Pot {formatShortNumber(tier.maxPotAmount, currency, lang)}
                       </span>
                     </div>
@@ -113,7 +113,7 @@ export function TableStakeModal({
 
                   <div className="shrink-0 text-right">
                     <span
-                      className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.12em] ${
+                      className={`inline-flex rounded-full border px-2.5 py-1 text-[9.5px] font-black uppercase tracking-[0.12em] sm:px-3 sm:text-[10px] ${
                         isLocked
                           ? "border-[#ff9d7a]/35 bg-[#4a1814]/85 text-[#ffc9ba]"
                           : "border-[#ffe599]/40 bg-[linear-gradient(180deg,#d8961c,#9a5e08)] text-[#fff8e4]"

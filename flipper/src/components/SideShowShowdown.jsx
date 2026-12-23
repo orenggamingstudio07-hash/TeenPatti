@@ -183,7 +183,7 @@ export default function SideShowShowdown({
   onComplete,
 }) {
   const resolvedAt = sideShowResult?.resolvedAt || "";
-  const rawDuration = Number(sideShowResult?.showdownDurationMs) || 10000;
+  const rawDuration = Number(sideShowResult?.showdownDurationMs) || 5000;
   const durationMs = Math.max(3200, Math.min(15000, rawDuration));
 
   const prefersReducedMotion =

@@ -2075,7 +2075,7 @@ internal class RoundTableService(
     private companion object {
         const val ROUND_START_COUNTDOWN_MS = 5_000L
         const val DEALING_ANIMATION_MS = 1_800L
-        const val SIDE_SHOW_SHOWDOWN_MS = 10_000L
+        const val SIDE_SHOW_SHOWDOWN_MS = 5_000L
         const val SIDE_SHOW_RESULT_TTL_MS = 15_000L
         const val NEXT_ROUND_DECISION_WINDOW_MS = 15_000L
         const val AGGREGATE_LEASE_DURATION_MS = 30_000L

@@ -44,9 +44,7 @@ export function TableStakeModal({
               Select Table Stakes
             </h2>
             <p className="mt-1 mb-0 text-[12px] font-medium text-white/66">
-              {lowBalanceCheckEnabled
-                ? `Requires at least ${lowBalancePotPercent}% of the table max pot in your wallet.`
-                : "Choose your boot and maximum pot amount to join."}
+              Choose your boot and maximum pot amount to join.
             </p>
           </div>
           <button
@@ -117,20 +115,15 @@ export function TableStakeModal({
                   </div>
 
                   <div className="shrink-0 text-right">
-                    {lowBalanceCheckEnabled ? (
-                      <>
-                        <span className={`block text-[9px] font-black uppercase tracking-[0.12em] ${isLocked ? "text-[#ffb8a4]" : "text-[#8ff5b0]"}`}>
-                          Min {formatShortNumber(minRequired, currency, lang)}
-                        </span>
-                        <span className="mt-1 inline-flex rounded-full border border-white/14 bg-black/35 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.1em] text-[#ffe599]">
-                          {isLocked ? "Add Cash" : "Play"}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="inline-flex rounded-full border border-[#ffe599]/40 bg-[linear-gradient(180deg,#d8961c,#9a5e08)] px-3 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-[#fff8e4]">
-                        Play
-                      </span>
-                    )}
+                    <span
+                      className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.12em] ${
+                        isLocked
+                          ? "border-[#ff9d7a]/35 bg-[#4a1814]/85 text-[#ffc9ba]"
+                          : "border-[#ffe599]/40 bg-[linear-gradient(180deg,#d8961c,#9a5e08)] text-[#fff8e4]"
+                      }`}
+                    >
+                      {isLocked ? "Add Cash" : "Play"}
+                    </span>
                   </div>
                 </button>
               );

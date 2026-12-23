@@ -2158,4 +2158,40 @@ internal class GameSmokeTest {
             assertNotEquals("show", decision.chosenAction, "Bot must not choose show while human is blind in $variantId")
         }
     }
+
+    @Test
+    fun betNearMaxPotDebitsFullAmountInsteadOfClampingToRemainingPotRoom() {
+        val config = testGameConfig("classic").apply {
+            bootAmount = 100
+            minStake = 100
+            maxStake = 10_000
+            maxPotAmount = 10_000
+        }
+        val service = roundService(config = config)
+        service.startRound(listOf(participant("player-1", "Alpha"), participant("player-2", "Bravo")))
+        val round = service.state.round!!
+        round.status = "active"
+        round.currentStake = 800
+        val player = seat(service, "player-1")
+        val opponent = seat(service, "player-2")
+        player.seen = true
+        opponent.seen = true
+        val initialBalance = 20_000
+        player.balance = initialBalance
+        // Raise stake when seen is currentStake * blindSeenMultiplier (2) * 2 = 3,200.
+        player.totalContributed += 8_800
+        round.potAmount = 9_000
+        setActivePlayer(service, player.id)
+
+        val quotedDebit = service.quoteDebitForAction(player.id, "raise")
+        assertEquals(3_200, quotedDebit)
+
+        service.performAction(player.id, "raise", emptyMap())
+
+        assertEquals(initialBalance - 3_200, player.balance)
+        assertEquals(12_200, round.potAmount)
+        assertEquals(3_200, player.lastAction?.amount)
+        assertEquals("complete", round.status)
+        assertEquals(true, round.result?.potLimitReached)
+    }
 }

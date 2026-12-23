@@ -43,9 +43,6 @@ export function TableStakeModal({
             <h2 className="mt-2 m-0 text-[1.25rem] font-black tracking-[-0.01em] text-[#fff6df]">
               Select Table Stakes
             </h2>
-            <p className="mt-1 mb-0 text-[12px] font-medium text-white/66">
-              Choose your boot and maximum pot amount to join.
-            </p>
           </div>
           <button
             type="button"

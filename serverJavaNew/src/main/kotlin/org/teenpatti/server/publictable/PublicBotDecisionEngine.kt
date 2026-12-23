@@ -236,8 +236,7 @@ internal class PublicBotDecisionEngine(
         if (seat.balance < amount) {
             return false
         }
-        val potRoom = maxOf(0, config.maxPotAmount - round.potAmount)
-        return potRoom > 0 && minOf(amount, potRoom) <= seat.balance
+        return round.potAmount < config.maxPotAmount
     }
 
     private fun hasAggressiveSignal(round: RoundState, botId: String): Boolean {

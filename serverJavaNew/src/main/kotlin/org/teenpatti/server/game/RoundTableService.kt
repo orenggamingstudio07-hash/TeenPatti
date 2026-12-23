@@ -816,16 +816,13 @@ internal class RoundTableService(
         return payable
     }
 
-    private fun remainingPotRoom(round: RoundState): Int = maxOf(0, config.maxPotAmount - round.potAmount)
-
     private fun isPotLimitReached(round: RoundState): Boolean = round.potAmount >= config.maxPotAmount
 
     private fun capContributionAmount(round: RoundState, seat: SeatState, requestedAmount: Int): Int {
-        val potRoom = remainingPotRoom(round)
-        if (potRoom <= 0) {
+        if (isPotLimitReached(round)) {
             return 0
         }
-        return minOf(requestedAmount, potRoom, seat.balance)
+        return minOf(requestedAmount, seat.balance)
     }
 
     private fun ensureBotsOnlyShowdownPotPercent(round: RoundState): Int =

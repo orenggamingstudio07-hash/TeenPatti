@@ -117,6 +117,15 @@ function getNextRoundDecision(round, nowMs) {
 
 // Visual seat indices follow clockwise seating from the viewer:
 // 0 = bottom center (viewer), then 1 = left-lower, 2 = left-upper, 3 = right-upper, 4 = right-lower.
+// Balance partial tables across both sides so one side is never left empty while the other has 2 seats.
+const BALANCED_SEAT_SLOTS = {
+  1: [0],
+  2: [0, 2],
+  3: [0, 2, 3],
+  4: [0, 1, 2, 3],
+  5: [0, 1, 2, 3, 4],
+};
+
 function rotateSeatsForViewer(seats = []) {
   if (!seats.length) {
     return [];
@@ -127,10 +136,11 @@ function rotateSeatsForViewer(seats = []) {
     viewerIndex <= 0
       ? seats
       : seats.map((_, index) => seats[(viewerIndex + index) % seats.length]);
+  const slots = BALANCED_SEAT_SLOTS[ordered.length];
 
   return ordered.map((seat, index) => ({
     ...seat,
-    seatIndex: index,
+    seatIndex: slots ? slots[index] : index,
   }));
 }
 

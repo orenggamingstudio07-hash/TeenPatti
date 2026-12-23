@@ -1782,6 +1782,7 @@ internal class GameSmokeTest {
         @Suppress("UNCHECKED_CAST")
         val observerRound = service.getTableState(observer.id)["round"] as Map<String, Any?>
         assertNull(observerRound["sideShowResult"])
+        assertNull(observerRound["sideShowOutcome"])
 
         @Suppress("UNCHECKED_CAST")
         val requesterRound = service.getTableState(requester.id)["round"] as Map<String, Any?>
@@ -1843,6 +1844,7 @@ internal class GameSmokeTest {
         @Suppress("UNCHECKED_CAST")
         val observerRound = service.getTableState(observer.id)["round"] as Map<String, Any?>
         assertNull(observerRound["sideShowResult"])
+        assertNull(observerRound["sideShowOutcome"])
         assertEquals("active", observerRound["status"])
         assertNull(observerRound["activePlayerId"])
         assertNull(observerRound["turnStartedAt"])
@@ -1893,6 +1895,14 @@ internal class GameSmokeTest {
         @Suppress("UNCHECKED_CAST")
         val resumedObserverRound = service.getTableState(observer.id)["round"] as Map<String, Any?>
         assertNull(resumedObserverRound["sideShowPause"])
+        assertNull(resumedObserverRound["sideShowResult"])
+        @Suppress("UNCHECKED_CAST")
+        val sideShowOutcome = resumedObserverRound["sideShowOutcome"] as Map<String, Any?>
+        assertEquals(requester.id, sideShowOutcome["winnerId"])
+        assertEquals("Alpha", sideShowOutcome["winnerName"])
+        assertEquals(target.id, sideShowOutcome["loserId"])
+        assertEquals("Bravo", sideShowOutcome["loserName"])
+        assertNull(sideShowOutcome["cards"])
         @Suppress("UNCHECKED_CAST")
         val resumedObserverSeats = resumedObserverRound["seats"] as List<Map<String, Any?>>
         val resumedTargetSeat = resumedObserverSeats.first { it["id"] == target.id }

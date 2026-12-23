@@ -602,11 +602,27 @@ export function useTeenPattiGame(variant = DEFAULT_VARIANT_ID, enabled = true, b
 
         if (session?.playerId && session?.playerToken && session?.clientSeed) {
           try {
-            data = await fetchPublicSession(session.playerId, session.playerToken, variant);
-            data = {
-              ...data,
-              clientSeed: session.clientSeed
-            };
+            const fetched = await fetchPublicSession(session.playerId, session.playerToken, variant);
+            const fetchedBoot = fetched?.table?.config?.bootAmount;
+            const bootMismatch =
+              typeof bootAmount === "number" &&
+              bootAmount > 0 &&
+              typeof fetchedBoot === "number" &&
+              fetchedBoot !== bootAmount;
+            if (
+              !fetched ||
+              fetched.playerStatus === "left" ||
+              bootMismatch ||
+              (!fetched.table && fetched.playerStatus !== "matchmaking")
+            ) {
+              writeStoredSession(variant, null);
+              sessionRef.current = null;
+            } else {
+              data = {
+                ...fetched,
+                clientSeed: session.clientSeed,
+              };
+            }
           } catch {
             writeStoredSession(variant, null);
             sessionRef.current = null;

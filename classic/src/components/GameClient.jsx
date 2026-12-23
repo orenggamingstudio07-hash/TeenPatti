@@ -829,6 +829,15 @@ export default function GameClient({
               targetName: resolveMappedName(round.sideShowPause.targetId, round.sideShowPause.targetName),
             }
           : round.sideShowPause,
+        sideShowOutcome: round.sideShowOutcome
+          ? {
+              ...round.sideShowOutcome,
+              requesterName: resolveMappedName(round.sideShowOutcome.requesterId, round.sideShowOutcome.requesterName),
+              targetName: resolveMappedName(round.sideShowOutcome.targetId, round.sideShowOutcome.targetName),
+              winnerName: resolveMappedName(round.sideShowOutcome.winnerId, round.sideShowOutcome.winnerName),
+              loserName: resolveMappedName(round.sideShowOutcome.loserId, round.sideShowOutcome.loserName),
+            }
+          : round.sideShowOutcome,
         sideShowResult: round.sideShowResult
           ? {
               ...round.sideShowResult,

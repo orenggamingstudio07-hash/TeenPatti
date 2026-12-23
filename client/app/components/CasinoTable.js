@@ -219,6 +219,7 @@ export default function CasinoTable({
   isPublicTable = false,
 }) {
   const [dismissedSideShowResultAt, setDismissedSideShowResultAt] = useState(null);
+  const [dismissedSideShowOutcomeAt, setDismissedSideShowOutcomeAt] = useState(null);
   const [midGameTipAmount, setMidGameTipAmount] = useState(10);
   const [midGameTipSending, setMidGameTipSending] = useState(false);
   const [dealFlightCards, setDealFlightCards] = useState([]);
@@ -259,6 +260,7 @@ export default function CasinoTable({
   const pendingSideShow = round?.pendingSideShow || null;
   const autoAcceptSideshow = Boolean(variantState?.autoAcceptSideshow);
   const sideShowResult = round?.sideShowResult || null;
+  const sideShowOutcome = round?.sideShowOutcome || null;
   const sideShowPause = round?.sideShowPause || null;
   const sideShowPauseEndsAtMs = sideShowPause?.endsAt
     ? new Date(sideShowPause.endsAt).getTime()
@@ -274,6 +276,15 @@ export default function CasinoTable({
       sideShowPause?.viewerIsParticipant,
   );
   const showOpponentSideShowPause = isSideShowPauseActive && !viewerIsSideShowParticipant;
+  const showOpponentSideShowOutcome = Boolean(
+    sideShowOutcome &&
+      !viewerIsSideShowParticipant &&
+      !isSideShowPauseActive &&
+      sideShowOutcome.resolvedAt &&
+      sideShowOutcome.resolvedAt !== dismissedSideShowOutcomeAt &&
+      (!sideShowOutcome.showdownEndsAt ||
+        nowMs - new Date(sideShowOutcome.showdownEndsAt).getTime() < 4500),
+  );
   const visibleSideShowResult =
     sideShowResult &&
     viewerIsSideShowParticipant &&
@@ -921,6 +932,17 @@ export default function CasinoTable({
   }, [isComplete, revealedCompleteRoundId, round?.id, round?.nextRoundDecisionExpiresAt]);
 
   useEffect(() => {
+    if (!showOpponentSideShowOutcome || !sideShowOutcome?.resolvedAt) {
+      return undefined;
+    }
+    const targetResolvedAt = sideShowOutcome.resolvedAt;
+    const timer = window.setTimeout(() => {
+      setDismissedSideShowOutcomeAt(targetResolvedAt);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [showOpponentSideShowOutcome, sideShowOutcome?.resolvedAt]);
+
+  useEffect(() => {
     clearDealTimers();
     activeDealAnimationKeyRef.current = "";
     setDealFlightCards([]);
@@ -1514,16 +1536,7 @@ export default function CasinoTable({
 
         {(isStarting || isDealing) ? (
           <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[32] flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:pb-5">
-            <div className="flex w-[min(100%,20rem)] items-center gap-3 rounded-[18px] border border-white/15 bg-black/95 px-3 py-2.5 shadow-[0_18px_34px_rgba(0,0,0,0.5)] backdrop-blur-md">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/8">
-                <span
-                  className={`relative h-[18px] w-[18px] before:absolute before:inset-0 before:rounded-full before:border-2 before:border-[rgba(255,222,155,0.86)] before:content-[''] after:absolute after:inset-0 after:rounded-full after:border-2 after:border-[rgba(255,222,155,0.86)] after:content-[''] ${
-                    isStarting
-                      ? "motion-safe:before:animate-[deck-status-pulse_1.2s_ease-in-out_infinite] motion-safe:after:animate-[deck-status-pulse_1.2s_ease-in-out_0.24s_infinite]"
-                      : "before:rotate-45 after:-rotate-45 motion-safe:before:animate-[deal-status-sweep_1s_ease-in-out_infinite] motion-safe:after:animate-[deal-status-sweep-reverse_1s_ease-in-out_0.18s_infinite]"
-                  }`}
-                />
-              </div>
+            <div className="flex w-[min(100%,20rem)] items-center gap-3 rounded-[18px] border border-white/15 bg-black/95 px-3.5 py-2.5 shadow-[0_18px_34px_rgba(0,0,0,0.5)] backdrop-blur-md">
               <div className="min-w-0 flex-1">
                 <strong className="block text-[11px] font-black uppercase tracking-[0.18em] text-white/90">
                   {isStarting ? "Shuffling cards" : "Dealing clockwise"}
@@ -1624,6 +1637,30 @@ export default function CasinoTable({
                     <span className="h-1 w-1 rounded-full bg-[#e6bd60] animate-pulse [animation-delay:360ms]" />
                   </span>
                 </div>
+              </div>
+            </div>
+          </div>
+        ) : showOpponentSideShowOutcome ? (
+          <div
+            className="pointer-events-none fixed inset-x-0 top-[20%] z-[51] flex justify-center px-4"
+            role="status"
+            aria-live="polite"
+            aria-label={`${sideShowOutcome.winnerName} won the side show`}
+          >
+            <div className="w-full max-w-[260px] overflow-hidden rounded-[12px] border border-[#d8b15a]/45 bg-[#120709] text-center shadow-[0_14px_34px_rgba(0,0,0,0.72)]">
+              <div className="h-[2px] w-full bg-[linear-gradient(90deg,transparent_0%,#d8a73c_50%,transparent_100%)]" />
+              <div className="px-4 py-3">
+                <div className="text-[9px] font-black uppercase tracking-[0.22em] text-[#e6bd60]">
+                  Side Show
+                </div>
+                <strong className="mt-1.5 block truncate text-[15px] font-extrabold text-[#fff6e3]">
+                  {sideShowOutcome.winnerName} won
+                </strong>
+                {sideShowOutcome.loserName ? (
+                  <span className="mt-0.5 block truncate text-[11px] font-medium text-white/60">
+                    {sideShowOutcome.loserName} packed
+                  </span>
+                ) : null}
               </div>
             </div>
           </div>

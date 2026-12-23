@@ -670,6 +670,35 @@ internal class RoundTableService(
             } else {
                 null
             }
+        response["sideShowOutcome"] =
+            if (!isShowdownPaused && sideShowResult != null && !isSideShowParticipant) {
+                val outcomeWinnerName =
+                    if (sideShowResult.winnerId == sideShowResult.requesterId) {
+                        sideShowResult.requesterName
+                    } else {
+                        sideShowResult.targetName
+                    }
+                val outcomeLoserName =
+                    if (sideShowResult.loserId == sideShowResult.requesterId) {
+                        sideShowResult.requesterName
+                    } else {
+                        sideShowResult.targetName
+                    }
+                linkedMapOf<String, Any?>(
+                    "requesterId" to sideShowResult.requesterId,
+                    "targetId" to sideShowResult.targetId,
+                    "requesterName" to sideShowResult.requesterName,
+                    "targetName" to sideShowResult.targetName,
+                    "winnerId" to sideShowResult.winnerId,
+                    "winnerName" to outcomeWinnerName,
+                    "loserId" to sideShowResult.loserId,
+                    "loserName" to outcomeLoserName,
+                    "resolvedAt" to sideShowResult.resolvedAt,
+                    "showdownEndsAt" to sideShowResult.showdownEndsAt,
+                )
+            } else {
+                null
+            }
         response["sideShowResult"] = getSerializedSideShowResult(round, viewerId)
         response["variantState"] = serializeVariantState(round)
         response["viewerLegalActions"] = getViewerLegalActions(round, viewerId)

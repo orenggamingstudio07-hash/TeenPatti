@@ -181,7 +181,7 @@ function RoundHistoryCard({ item, currency = "INR", lang = "en" }) {
           </span>
         </div>
         {bets.length ? (
-          <ul className="mt-2.5 grid gap-1.5">
+          <ul className="mt-2.5 grid grid-cols-2 gap-1.5 lg:grid-cols-6">
             {bets.map((bet, index) => (
               <li
                 key={`${bet.actionType}-${index}-${bet.timestamp || index}`}

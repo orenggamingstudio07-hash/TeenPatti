@@ -159,13 +159,13 @@ internal object Engine {
     ): Settlement {
         val settlement = Settlement()
         settlement.bootContributionTotal = bootContributionTotal
-        settlement.bootCommission = (bootContributionTotal * casinoBootCommissionPercent) / 100
-        settlement.winnerReceivableBeforeTip = potAmount - settlement.bootCommission
+        settlement.bootCommission = 0
+        settlement.winnerReceivableBeforeTip = potAmount
         settlement.winCommission = (settlement.winnerReceivableBeforeTip * casinoWinCommissionPercent) / 100
         settlement.winnerReceivableBeforeTip -= settlement.winCommission
         settlement.dealerTip = dealerTip
         settlement.payout = settlement.winnerReceivableBeforeTip - dealerTip
-        settlement.casinoCommissionTotal = settlement.bootCommission + settlement.winCommission + settlement.dealerTip
+        settlement.casinoCommissionTotal = settlement.winCommission + settlement.dealerTip
         return settlement
     }
 

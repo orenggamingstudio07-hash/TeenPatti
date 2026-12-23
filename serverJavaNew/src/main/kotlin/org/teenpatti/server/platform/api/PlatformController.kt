@@ -73,7 +73,7 @@ internal class PlatformController(
                 session,
                 body.clientSeed,
                 body.variant,
-                null,
+                body.bootAmount,
                 clientIp(request),
             ),
         )

@@ -811,7 +811,21 @@ function VariantPosterHand({ cards = [], haloClass = "" }) {
   );
 }
 
-function VariantCard({ variantId, title, summary, onClick, index = 0 }) {
+function randomIntInRange(min, max) {
+  return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+function generateVariantLiveStats(variants) {
+  const next = {};
+  variants.forEach((item) => {
+    const tables = randomIntInRange(14, 78);
+    const players = tables * randomIntInRange(3, 5) + randomIntInRange(2, 19);
+    next[item.id] = { tables, players };
+  });
+  return next;
+}
+
+function VariantCard({ variantId, title, summary, onClick, index = 0, liveStats = null }) {
   const cfg = VARIANT_CARD_CONFIG[variantId] || VARIANT_CARD_CONFIG.classic;
   const delayMs = index * 55;
 
@@ -840,9 +854,9 @@ function VariantCard({ variantId, title, summary, onClick, index = 0 }) {
             >
               {cfg.badge}
             </span>
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.1em] text-white/80">
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.1em] text-white/80 tabular-nums">
               <span className="h-1.5 w-1.5 rounded-full bg-[#46f08d] shadow-[0_0_8px_rgba(70,240,141,0.9)]" aria-hidden="true" />
-              Live
+              {liveStats ? `${liveStats.players.toLocaleString("en-IN")} live` : "Live"}
             </span>
           </div>
 
@@ -863,6 +877,13 @@ function VariantCard({ variantId, title, summary, onClick, index = 0 }) {
               <p className="mt-1 mb-0 line-clamp-2 text-[11px] font-medium leading-snug text-white/68">
                 {summary}
               </p>
+            ) : null}
+            {liveStats ? (
+              <div className="mt-2 inline-flex items-center justify-center gap-2 rounded-full border border-white/12 bg-black/32 px-2.5 py-0.5 text-[10px] font-bold text-[#ffe9b5] tabular-nums">
+                <span>{liveStats.tables} tables</span>
+                <span className="text-white/35" aria-hidden="true">•</span>
+                <span>{liveStats.players.toLocaleString("en-IN")} players</span>
+              </div>
             ) : null}
           </div>
 
@@ -929,6 +950,7 @@ export default function GameClient({
   const [lowBalancePotPercent, setLowBalancePotPercent] = useState(50);
   const [stakePickerVariant, setStakePickerVariant] = useState(null);
   const [lowBalancePopup, setLowBalancePopup] = useState(null);
+  const [lobbyLiveStats, setLobbyLiveStats] = useState({});
   const publicDecisionHandledRef = useRef(false);
   const publicDecisionPendingExitRef = useRef(false);
   const platformProfileRequestIdRef = useRef(0);
@@ -1173,6 +1195,30 @@ export default function GameClient({
     return () => {
       cancelled = true;
     };
+  }, [isPublicMenuView]);
+
+  useEffect(() => {
+    if (!isPublicMenuView) {
+      return undefined;
+    }
+
+    setLobbyLiveStats(generateVariantLiveStats(VARIANT_OPTIONS));
+    const timer = window.setInterval(() => {
+      setLobbyLiveStats((current) => {
+        const next = { ...current };
+        VARIANT_OPTIONS.forEach((item) => {
+          const prev = next[item.id] || { tables: randomIntInRange(14, 78), players: randomIntInRange(90, 320) };
+          const tableDelta = randomIntInRange(-3, 4);
+          const tables = Math.max(8, Math.min(120, prev.tables + tableDelta));
+          const playerDelta = randomIntInRange(-12, 18);
+          const players = Math.max(tables * 2 + 5, prev.players + playerDelta);
+          next[item.id] = { tables, players };
+        });
+        return next;
+      });
+    }, 6000);
+
+    return () => window.clearInterval(timer);
   }, [isPublicMenuView]);
 
   const syncPlatformProfile = useCallback(async () => {
@@ -1433,13 +1479,14 @@ export default function GameClient({
     setCustomRoomError("");
   }, [customRoomBusy]);
 
-  const handleCreateCustomRoomSubmit = useCallback(async ({ variant: selectedVariant }) => {
+  const handleCreateCustomRoomSubmit = useCallback(async ({ variant: selectedVariant, bootAmount: selectedBoot }) => {
     setCustomRoomBusy(true);
     setCustomRoomError("");
     try {
       unlockAudioFromGesture();
       const payload = {
         variant: selectedVariant,
+        ...(typeof selectedBoot === "number" && selectedBoot > 0 ? { bootAmount: selectedBoot } : {}),
         platformLaunchToken,
         platformLaunchGameId,
       };
@@ -1809,6 +1856,18 @@ export default function GameClient({
     acting: activeActing,
   });
 
+  const totalLiveStats = VARIANT_OPTIONS.reduce(
+    (acc, item) => {
+      const entry = lobbyLiveStats[item.id];
+      if (!entry) return acc;
+      return {
+        tables: acc.tables + entry.tables,
+        players: acc.players + entry.players,
+      };
+    },
+    { tables: 0, players: 0 },
+  );
+
   function handleSelectVariant(variantId) {
     unlockAudioFromGesture();
     setLowBalancePopup(null);
@@ -2066,11 +2125,19 @@ export default function GameClient({
 
                   {/* Section heading */}
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                       <span className="h-6 w-1.5 rounded-full bg-[linear-gradient(180deg,#ffea92,#c47a0e)] shadow-[0_0_12px_rgba(255,212,112,0.5)]" aria-hidden="true" />
                       <h1 className="m-0 bg-[linear-gradient(180deg,#ffffff_0%,#ffeb9e_58%,#e3a42b_100%)] bg-clip-text font-[family-name:var(--font-display)] text-xl font-extrabold uppercase tracking-[0.1em] text-transparent sm:text-2xl">
                         Choose Your Table
                       </h1>
+                      {totalLiveStats.tables > 0 ? (
+                        <div className="inline-flex items-center gap-2 rounded-full border border-[#46f08d]/30 bg-black/48 px-3 py-1 text-[11px] font-bold text-[#e8fff0] tabular-nums backdrop-blur-sm">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#46f08d] shadow-[0_0_8px_rgba(70,240,141,0.9)]" aria-hidden="true" />
+                          <span>{totalLiveStats.tables.toLocaleString("en-IN")} Live Tables</span>
+                          <span className="text-white/35" aria-hidden="true">•</span>
+                          <span className="text-[#ffe9a8]">{totalLiveStats.players.toLocaleString("en-IN")} Active Players</span>
+                        </div>
+                      ) : null}
                     </div>
                     <button
                       type="button"
@@ -2097,6 +2164,7 @@ export default function GameClient({
                         index={index}
                         title={variant.label}
                         summary={variant.summary}
+                        liveStats={lobbyLiveStats[variant.id] || null}
                         onClick={() => handleSelectVariant(variant.id)}
                       />
                     ))}
@@ -2284,6 +2352,7 @@ export default function GameClient({
         initialMode={customRoomInitialMode}
         initialRoomCode={initialRoomCode || activePrivateRoomCode}
         globalBootAmount={globalBootAmount}
+        bootPotTiers={bootPotTiers}
         currency={activeCurrency}
         lang={activeLang}
         onClose={handleCloseCustomRoomModal}

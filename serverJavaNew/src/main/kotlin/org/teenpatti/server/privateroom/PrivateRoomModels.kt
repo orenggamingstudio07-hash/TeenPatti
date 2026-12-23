@@ -46,6 +46,7 @@ internal class PrivateRoomPlayer {
 internal class PrivateRoomConfigSnapshot {
     var tableId: String = ""
     var bootAmount: Int = 0
+    var maxPotAmount: Int = 0
     var minStake: Int = 0
     var maxStake: Int = 0
     var playerCount: Int = 0

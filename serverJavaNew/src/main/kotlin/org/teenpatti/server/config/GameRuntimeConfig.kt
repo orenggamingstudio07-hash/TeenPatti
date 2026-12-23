@@ -126,6 +126,7 @@ internal class GameRuntimeConfig {
                 env.privateRoomTtlMs,
                 appNodeId,
                 platformWalletService,
+                env.bootPotTiers,
             )
         manager.initialize()
         return manager

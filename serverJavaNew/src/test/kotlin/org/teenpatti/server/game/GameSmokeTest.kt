@@ -937,12 +937,12 @@ internal class GameSmokeTest {
         val settlement = Engine.calculateSettlement(10_000, 2_000, 5, 10, 500)
 
         assertEquals(2_000, settlement.bootContributionTotal)
-        assertEquals(100, settlement.bootCommission)
-        assertEquals(990, settlement.winCommission)
-        assertEquals(8_910, settlement.winnerReceivableBeforeTip)
+        assertEquals(0, settlement.bootCommission)
+        assertEquals(1_000, settlement.winCommission)
+        assertEquals(9_000, settlement.winnerReceivableBeforeTip)
         assertEquals(500, settlement.dealerTip)
-        assertEquals(1_590, settlement.casinoCommissionTotal)
-        assertEquals(8_410, settlement.payout)
+        assertEquals(1_500, settlement.casinoCommissionTotal)
+        assertEquals(8_500, settlement.payout)
     }
 
     @Test
@@ -1019,7 +1019,7 @@ internal class GameSmokeTest {
         service.performAction("player-1", "pack", emptyMap())
 
         assertEquals("player-2", service.state.round!!.result!!.winnerId)
-        assertEquals(1_710, service.state.round!!.result!!.payout)
+        assertEquals(1_800, service.state.round!!.result!!.payout)
         assertEquals(0, service.state.round!!.result!!.dealerTip)
         assertNull(service.state.round!!.dealerTipState)
         assertNotNull(service.state.round!!.settledAt)

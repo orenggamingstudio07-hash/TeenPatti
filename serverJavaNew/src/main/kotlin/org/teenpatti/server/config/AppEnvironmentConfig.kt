@@ -39,7 +39,7 @@ internal class AppEnvironmentConfig {
         env.publicTableMaxBots = number(environment, "MAX_PUBLIC_TABLE_BOTS", env.playerCount - 1)
         env.matchmakingWindowMs = longNumber(environment, "MATCHMAKING_WINDOW_MS", 5_000L)
         env.matchmakingPvpThreshold = number(environment, "MATCHMAKING_PVP_THRESHOLD", 1)
-        env.casinoBootCommissionPercent = number(environment, "CASINO_BOOT_COMMISSION_PERCENT", 5)
+        env.casinoBootCommissionPercent = number(environment, "CASINO_BOOT_COMMISSION_PERCENT", 0)
         env.casinoWinCommissionPercent = number(environment, "CASINO_WIN_COMMISSION_PERCENT", 10)
         env.initialBalance = number(environment, "INITIAL_BALANCE", 30000000)
         env.turnDurationMs = number(environment, "TURN_DURATION_MS", 15000)

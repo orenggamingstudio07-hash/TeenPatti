@@ -1274,12 +1274,12 @@ internal class RoundTableService(
         }
         settlement.realPlayerContributionTotal = realPlayerContributionTotal
         settlement.botContributionTotal = botContributionTotal
-        settlement.actualBootCommission = (round.bootAmount * realSeatCount * config.casinoBootCommissionPercent) / 100
+        settlement.actualBootCommission = 0
         settlement.actualWinCommission = settlement.winCommission
         if (tableType == "public_table" && hasBot) {
             settlement.actualWinCommission =
                 if (winner != null && !winner.isBot) {
-                    val actualWinnerReceivableBeforeTip = maxOf(0, realPlayerContributionTotal - settlement.actualBootCommission)
+                    val actualWinnerReceivableBeforeTip = maxOf(0, realPlayerContributionTotal)
                     (actualWinnerReceivableBeforeTip * config.casinoWinCommissionPercent) / 100
                 } else {
                     0

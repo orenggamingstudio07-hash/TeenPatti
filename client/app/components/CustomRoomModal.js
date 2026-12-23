@@ -15,6 +15,7 @@ function CustomRoomModalDialog({
   roomCode = "",
   isHost = false,
   globalBootAmount = null,
+  bootPotTiers = [],
   currency = "INR",
   lang = "en",
   initialRoomCode = "",
@@ -22,9 +23,22 @@ function CustomRoomModalDialog({
   busy = false,
   error = "",
 }) {
+  const normalizedTiers = Array.isArray(bootPotTiers) && bootPotTiers.length > 0
+    ? bootPotTiers
+    : [
+        { bootAmount: 5, maxPotAmount: 500 },
+        { bootAmount: 10, maxPotAmount: 1000 },
+        { bootAmount: 25, maxPotAmount: 2500 },
+        { bootAmount: 50, maxPotAmount: 5000 },
+        { bootAmount: 100, maxPotAmount: 10000 },
+      ];
+  const defaultBoot =
+    normalizedTiers.find((tier) => tier.bootAmount === globalBootAmount)?.bootAmount ??
+    normalizedTiers[normalizedTiers.length - 1].bootAmount;
   const [mode, setMode] = useState(initialMode); // "create" | "join"
   const [inputRoomCode, setInputRoomCode] = useState(() => initialRoomCode || "");
   const [variant, setVariant] = useState("classic");
+  const [selectedBootAmount, setSelectedBootAmount] = useState(() => defaultBoot);
   const [localError, setLocalError] = useState("");
   const [copied, setCopied] = useState(false);
 
@@ -72,11 +86,14 @@ function CustomRoomModalDialog({
     } catch {}
   }
 
+  const resolvedSelectedBoot =
+    normalizedTiers.find((tier) => tier.bootAmount === selectedBootAmount)?.bootAmount ?? defaultBoot;
+
   async function handleCreateSubmit(e) {
     e.preventDefault();
     setLocalError("");
     try {
-      await onCreateRoom({ variant });
+      await onCreateRoom({ variant, bootAmount: resolvedSelectedBoot });
     } catch (err) {
       setLocalError(err?.message || "Failed to create custom room.");
     }
@@ -358,11 +375,34 @@ function CustomRoomModalDialog({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between rounded-[14px] border border-white/10 bg-black/25 px-4 py-3 text-xs text-white/80">
-                  <span className="font-medium sm:font-semibold text-white/70">Table Boot Amount</span>
-                  <strong className="font-mono text-sm font-semibold sm:font-black text-[#ffe46d]">
-                    {formatCurrencyAmount(typeof globalBootAmount === "number" ? globalBootAmount : 100, currency, lang)}
-                  </strong>
+                <div className="flex flex-col gap-2">
+                  <span className="text-sm font-bold text-[#ffe7a2]">Table Stakes (Boot / Max Pot)</span>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {normalizedTiers.map((tier) => {
+                      const isSelected = resolvedSelectedBoot === tier.bootAmount;
+                      return (
+                        <button
+                          key={`${tier.bootAmount}-${tier.maxPotAmount}`}
+                          type="button"
+                          onClick={() => setSelectedBootAmount(tier.bootAmount)}
+                          disabled={busy}
+                          className={[
+                            "flex cursor-pointer flex-col items-start rounded-[14px] border px-3 py-2 text-left transition",
+                            isSelected
+                              ? "border-[#ffd778] bg-[linear-gradient(180deg,rgba(162,87,18,0.45),rgba(70,25,12,0.68))] shadow-[0_4px_12px_rgba(0,0,0,0.3)] text-white"
+                              : "border-white/10 bg-black/25 text-white/70 hover:border-white/30",
+                          ].join(" ")}
+                        >
+                          <strong className="font-mono text-xs font-black text-[#ffe46d]">
+                            Boot {formatCurrencyAmount(tier.bootAmount, currency, lang)}
+                          </strong>
+                          <span className="mt-0.5 text-[11px] font-medium text-white/62">
+                            Pot {formatCurrencyAmount(tier.maxPotAmount, currency, lang)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="rounded-[14px] border border-white/10 bg-black/25 p-3 text-xs text-white/70">

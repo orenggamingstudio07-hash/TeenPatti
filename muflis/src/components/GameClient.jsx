@@ -660,6 +660,16 @@ function VariantHeroCards() {
   );
 }
 
+function randomIntInRange(min, max) {
+  return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+function generateSingleLobbyLiveStats() {
+  const tables = randomIntInRange(14, 86);
+  const players = tables * randomIntInRange(3, 5) + randomIntInRange(4, 23);
+  return { tables, players };
+}
+
 export default function GameClient({
   view,
   variant = GAME_VARIANT.id,
@@ -707,6 +717,7 @@ export default function GameClient({
   const [lowBalancePotPercent, setLowBalancePotPercent] = useState(50);
   const [stakePickerOpen, setStakePickerOpen] = useState(false);
   const [lowBalancePopup, setLowBalancePopup] = useState(null);
+  const [lobbyLiveStats, setLobbyLiveStats] = useState(null);
   const publicDecisionHandledRef = useRef(false);
   const publicDecisionPendingExitRef = useRef(false);
   const platformProfileRequestIdRef = useRef(0);
@@ -964,6 +975,24 @@ export default function GameClient({
     return () => {
       cancelled = true;
     };
+  }, [isPublicMenuView]);
+
+  useEffect(() => {
+    if (!isPublicMenuView) {
+      return undefined;
+    }
+
+    setLobbyLiveStats(generateSingleLobbyLiveStats());
+    const timer = window.setInterval(() => {
+      setLobbyLiveStats((prev) => {
+        const base = prev || generateSingleLobbyLiveStats();
+        const tables = Math.max(8, Math.min(140, base.tables + randomIntInRange(-3, 4)));
+        const players = Math.max(tables * 2 + 5, base.players + randomIntInRange(-12, 18));
+        return { tables, players };
+      });
+    }, 6000);
+
+    return () => window.clearInterval(timer);
   }, [isPublicMenuView]);
 
   const syncPlatformProfile = useCallback(async () => {
@@ -1229,13 +1258,14 @@ export default function GameClient({
     setCustomRoomError("");
   }, [customRoomBusy]);
 
-  const handleCreateCustomRoomSubmit = useCallback(async ({ variant: selectedVariant }) => {
+  const handleCreateCustomRoomSubmit = useCallback(async ({ variant: selectedVariant, bootAmount: selectedBoot }) => {
     setCustomRoomBusy(true);
     setCustomRoomError("");
     try {
       unlockAudioFromGesture();
       const payload = {
         variant: selectedVariant || GAME_VARIANT.id,
+        ...(typeof selectedBoot === "number" && selectedBoot > 0 ? { bootAmount: selectedBoot } : {}),
         platformLaunchToken,
         platformLaunchGameId,
       };
@@ -1771,9 +1801,18 @@ export default function GameClient({
                     <span className="h-px flex-1 bg-[linear-gradient(90deg,transparent_0%,rgba(239,198,108,0.85)_50%,transparent_100%)]" />
                   </div>
 
-                  <p className="mb-[34px] mt-0 text-[15px] font-medium tracking-[0.01em] text-[rgba(255,244,230,0.9)] compact-phone:mb-[26px] compact-phone:text-[13.5px]">
+                  <p className="mb-4 mt-0 text-[15px] font-medium tracking-[0.01em] text-[rgba(255,244,230,0.9)] compact-phone:mb-3 compact-phone:text-[13.5px]">
                     {GAME_VARIANT.tagline}
                   </p>
+
+                  {lobbyLiveStats ? (
+                    <div className="mb-6 inline-flex items-center justify-center gap-2 rounded-full border border-[#46f08d]/30 bg-black/50 px-3.5 py-1.5 text-[11.5px] font-bold text-[#e8fff0] tabular-nums backdrop-blur-sm compact-phone:mb-5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#46f08d] shadow-[0_0_8px_rgba(70,240,141,0.9)]" aria-hidden="true" />
+                      <span>{lobbyLiveStats.tables.toLocaleString("en-IN")} Live Tables</span>
+                      <span className="text-white/35" aria-hidden="true">•</span>
+                      <span className="text-[#ffe9a8]">{lobbyLiveStats.players.toLocaleString("en-IN")} Active Players</span>
+                    </div>
+                  ) : null}
 
                   <div className="flex w-full flex-col gap-[15px]">
                     <button
@@ -1982,6 +2021,7 @@ export default function GameClient({
         initialMode={customRoomInitialMode}
         initialRoomCode={initialRoomCode || activePrivateRoomCode}
         globalBootAmount={globalBootAmount}
+        bootPotTiers={bootPotTiers}
         currency={activeCurrency}
         lang={activeLang}
         onClose={handleCloseCustomRoomModal}

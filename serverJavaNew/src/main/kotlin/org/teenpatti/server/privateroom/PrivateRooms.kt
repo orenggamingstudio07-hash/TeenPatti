@@ -9,6 +9,7 @@ import org.teenpatti.server.common.ScheduledTask
 import org.teenpatti.server.common.Scheduler
 import org.teenpatti.server.common.TokenSupport
 import org.teenpatti.server.common.GameEventLog
+import org.teenpatti.server.config.BootPotTier
 import org.teenpatti.server.config.GameConfig
 import org.teenpatti.server.config.VariantConfig
 import org.teenpatti.server.game.*
@@ -39,6 +40,7 @@ internal class PrivateRoom(
     private val privateRoomTtlMs: Long,
     private val instanceId: String,
     private val platformWalletService: PlatformWalletService? = null,
+    private val bootPotTiers: List<BootPotTier> = emptyList(),
 ) {
     var runtime: RoundTableService = createRuntime()
     private var runtimeRegistration: Closeable? = null
@@ -881,11 +883,16 @@ internal class PrivateRoom(
     private fun roomGameConfig(): GameConfig {
         val config = GameConfig()
         val selectedConfig = variantConfigs[currentVariantId()] ?: defaultConfig
+        val snapshot = state.config
+        val savedBoot = snapshot?.bootAmount?.takeIf { it > 0 } ?: selectedConfig.bootAmount
+        val savedMaxPot = snapshot?.maxPotAmount?.takeIf { it >= savedBoot }
+            ?: bootPotTiers.firstOrNull { it.bootAmount == savedBoot }?.maxPotAmount
+            ?: selectedConfig.maxPotAmount
         config.tableId = state.roomCode
-        config.bootAmount = selectedConfig.bootAmount
-        config.maxPotAmount = selectedConfig.maxPotAmount
-        config.minStake = minOf(selectedConfig.minStake, config.bootAmount)
-        config.maxStake = selectedConfig.maxStake
+        config.bootAmount = savedBoot
+        config.maxPotAmount = savedMaxPot
+        config.minStake = savedBoot
+        config.maxStake = maxOf(selectedConfig.maxStake, savedMaxPot)
         config.maxRoundsBeforeForcedShow = selectedConfig.maxRoundsBeforeForcedShow
         config.playerCount = MAX_ROOM_PLAYERS
         config.casinoBootCommissionPercent = selectedConfig.casinoBootCommissionPercent
@@ -930,17 +937,13 @@ internal class PrivateRoom(
         val selectedConfig =
             variantConfigs[normalizedVariantId]
                 ?: throw AppException.badRequest("unsupported_variant", "Unsupported game variant: $normalizedVariantId")
-        val nextBootAmount = selectedConfig.bootAmount
-        if (nextBootAmount <= 0) {
-            throw AppException.badRequest("private_room_boot_amount_invalid", "Boot amount must be greater than 0.")
-        }
-        if (nextBootAmount > defaultConfig.initialBalance) {
-            throw AppException.badRequest("private_room_boot_amount_invalid", "Boot amount cannot exceed the starting balance.")
-        }
+        val tier = resolvePrivateBootPotTier(bootAmount, selectedConfig, bootPotTiers, defaultConfig.initialBalance)
         return roomGameConfig().also {
             it.tableId = roomCode
-            it.bootAmount = nextBootAmount
-            it.minStake = minOf(it.minStake, nextBootAmount)
+            it.bootAmount = tier.bootAmount
+            it.maxPotAmount = tier.maxPotAmount
+            it.minStake = tier.bootAmount
+            it.maxStake = maxOf(selectedConfig.maxStake, tier.maxPotAmount)
             it.variant = selectedConfig.variant
         }
     }
@@ -949,6 +952,7 @@ internal class PrivateRoom(
         PrivateRoomConfigSnapshot().also { snapshot ->
             snapshot.tableId = state.roomCode
             snapshot.bootAmount = config.bootAmount
+            snapshot.maxPotAmount = config.maxPotAmount
             snapshot.minStake = config.minStake
             snapshot.maxStake = config.maxStake
             snapshot.playerCount = MAX_ROOM_PLAYERS
@@ -980,6 +984,7 @@ internal class PrivateRoomManager(
     private val privateRoomTtlMs: Long,
     private val instanceId: String,
     private val platformWalletService: PlatformWalletService? = null,
+    private val bootPotTiers: List<BootPotTier> = emptyList(),
 ) {
     private val rooms = ConcurrentHashMap<String, PrivateRoom>()
 
@@ -1259,6 +1264,7 @@ internal class PrivateRoomManager(
             privateRoomTtlMs,
             instanceId,
             platformWalletService,
+            bootPotTiers,
         )
 
     private fun buildRoomResponse(room: PrivateRoom, player: PrivateRoomPlayer, rawToken: String): Map<String, Any?> =
@@ -1313,19 +1319,13 @@ internal class PrivateRoomManager(
         val selectedConfig =
             variantConfigs[normalizedVariantId]
                 ?: throw AppException.badRequest("unsupported_variant", "Unsupported game variant: $normalizedVariantId")
-        val nextBootAmount = selectedConfig.bootAmount
-        if (nextBootAmount <= 0) {
-            throw AppException.badRequest("private_room_boot_amount_invalid", "Boot amount must be greater than 0.")
-        }
-        if (nextBootAmount > defaultConfig.initialBalance) {
-            throw AppException.badRequest("private_room_boot_amount_invalid", "Boot amount cannot exceed the starting balance.")
-        }
+        val tier = resolvePrivateBootPotTier(bootAmount, selectedConfig, bootPotTiers, defaultConfig.initialBalance)
         val config = GameConfig()
         config.tableId = roomCode
-        config.bootAmount = nextBootAmount
-        config.maxPotAmount = selectedConfig.maxPotAmount
-        config.minStake = minOf(selectedConfig.minStake, nextBootAmount)
-        config.maxStake = selectedConfig.maxStake
+        config.bootAmount = tier.bootAmount
+        config.maxPotAmount = tier.maxPotAmount
+        config.minStake = tier.bootAmount
+        config.maxStake = maxOf(selectedConfig.maxStake, tier.maxPotAmount)
         config.maxRoundsBeforeForcedShow = selectedConfig.maxRoundsBeforeForcedShow
         config.playerCount = PrivateRoom.MAX_ROOM_PLAYERS
         config.casinoBootCommissionPercent = selectedConfig.casinoBootCommissionPercent
@@ -1353,4 +1353,43 @@ internal class PrivateRoomManager(
         const val ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ"
         const val PRIVATE_ROOM_LEASE_DURATION_MS = 30_000L
     }
+}
+
+private fun resolvePrivateBootPotTier(
+    requestedBootAmount: Int?,
+    selectedConfig: GameConfig,
+    bootPotTiers: List<BootPotTier>,
+    initialBalance: Int,
+): BootPotTier {
+    val tier =
+        when {
+            requestedBootAmount != null -> {
+                if (requestedBootAmount <= 0) {
+                    throw AppException.badRequest("private_room_boot_amount_invalid", "Boot amount must be greater than 0.")
+                }
+                if (bootPotTiers.isNotEmpty()) {
+                    bootPotTiers.firstOrNull { it.bootAmount == requestedBootAmount }
+                        ?: throw AppException.badRequest(
+                            "private_room_boot_amount_invalid",
+                            "Selected boot amount is not available for private rooms.",
+                        )
+                } else {
+                    BootPotTier(requestedBootAmount, maxOf(selectedConfig.maxPotAmount, requestedBootAmount))
+                }
+            }
+
+            bootPotTiers.isNotEmpty() -> {
+                bootPotTiers.firstOrNull { it.bootAmount == selectedConfig.bootAmount }
+                    ?: bootPotTiers.first()
+            }
+
+            else -> BootPotTier(selectedConfig.bootAmount, selectedConfig.maxPotAmount)
+        }
+    if (tier.bootAmount <= 0) {
+        throw AppException.badRequest("private_room_boot_amount_invalid", "Boot amount must be greater than 0.")
+    }
+    if (tier.bootAmount > initialBalance) {
+        throw AppException.badRequest("private_room_boot_amount_invalid", "Boot amount cannot exceed the starting balance.")
+    }
+    return tier
 }

@@ -447,25 +447,25 @@ internal class PublicTableSmokeTest {
         val result = service.state.round!!.result!!
         assertEquals(1_000, result.realPlayerContributionTotal)
         assertEquals(1_000, result.botContributionTotal)
-        assertEquals(100, result.bootCommission)
-        assertEquals(50, result.actualBootCommission)
-        assertEquals(190, result.winCommission)
-        assertEquals(95, result.actualWinCommission)
-        assertEquals(-710, result.actualCasinoIncomeTotal)
+        assertEquals(0, result.bootCommission)
+        assertEquals(0, result.actualBootCommission)
+        assertEquals(200, result.winCommission)
+        assertEquals(100, result.actualWinCommission)
+        assertEquals(-800, result.actualCasinoIncomeTotal)
 
         val historyItem = service.state.history.first()
         assertEquals(1_000, historyItem.realPlayerContributionTotal)
         assertEquals(1_000, historyItem.botContributionTotal)
-        assertEquals(50, historyItem.actualBootCommission)
-        assertEquals(95, historyItem.actualWinCommission)
-        assertEquals(-710, historyItem.actualCasinoIncomeTotal)
+        assertEquals(0, historyItem.actualBootCommission)
+        assertEquals(100, historyItem.actualWinCommission)
+        assertEquals(-800, historyItem.actualCasinoIncomeTotal)
 
         val historyEntry = roundHistoryRepository.entries.first()
         assertEquals(1_000, historyEntry.realPlayerContributionTotal)
         assertEquals(1_000, historyEntry.botContributionTotal)
-        assertEquals(50, historyEntry.actualBootCommission)
-        assertEquals(95, historyEntry.actualWinCommission)
-        assertEquals(-710, historyEntry.actualCasinoIncomeTotal)
+        assertEquals(0, historyEntry.actualBootCommission)
+        assertEquals(100, historyEntry.actualWinCommission)
+        assertEquals(-800, historyEntry.actualCasinoIncomeTotal)
     }
 
     @Test
@@ -494,7 +494,7 @@ internal class PublicTableSmokeTest {
         val result = service.state.round!!.result!!
         assertEquals(6_000, result.realPlayerContributionTotal)
         assertEquals(1_000, result.botContributionTotal)
-        assertEquals(100, result.actualBootCommission)
+        assertEquals(0, result.actualBootCommission)
         assertEquals(0, result.actualWinCommission)
         assertEquals(6_000, result.actualCasinoIncomeTotal)
 

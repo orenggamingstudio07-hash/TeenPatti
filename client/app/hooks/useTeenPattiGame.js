@@ -81,13 +81,25 @@ function readStoredSession(variant) {
   }
 }
 
+function clearPendingPublicSessionRequests(variant) {
+  try {
+    const baseKey = getSessionStorageKey(variant);
+    const prefix = `${baseKey}:`;
+    for (const key of pendingPublicSessionRequests.keys()) {
+      if (key === baseKey || key.startsWith(prefix)) {
+        pendingPublicSessionRequests.delete(key);
+      }
+    }
+  } catch {}
+}
+
 function writeStoredSession(variant, session) {
   try {
     const key = getSessionStorageKey(variant);
     const currentToken = getCurrentPlatformToken();
     if (!session?.playerId || !session?.playerToken || !session?.clientSeed) {
       window.sessionStorage.removeItem(key);
-      pendingPublicSessionRequests.delete(getPendingRequestKey(variant, currentToken));
+      clearPendingPublicSessionRequests(variant);
       return;
     }
 
@@ -106,7 +118,7 @@ function writeStoredSession(variant, session) {
 
 export function clearStoredPublicSession(variant) {
   writeStoredSession(variant, null);
-  pendingPublicSessionRequests.delete(getPendingRequestKey(variant));
+  clearPendingPublicSessionRequests(variant);
 }
 
 function createPublicSessionOnce(variant, bootAmount = null) {
@@ -133,9 +145,14 @@ function createPublicSessionOnce(variant, bootAmount = null) {
   })();
 
   pendingPublicSessionRequests.set(key, request);
-  request.catch(() => {
-    pendingPublicSessionRequests.delete(key);
-  });
+  // Only dedupe while in flight so future joins never reuse a dead/left session.
+  request
+    .finally(() => {
+      if (pendingPublicSessionRequests.get(key) === request) {
+        pendingPublicSessionRequests.delete(key);
+      }
+    })
+    .catch(() => {});
   return request;
 }
 
@@ -600,6 +617,7 @@ export function useTeenPattiGame(variant = "classic", enabled = true, bootAmount
       try {
         let session = readStoredSession(variant);
         let data;
+        let reusedStoredSession = false;
 
         if (session?.playerId && session?.playerToken && session?.clientSeed) {
           try {
@@ -623,6 +641,7 @@ export function useTeenPattiGame(variant = "classic", enabled = true, bootAmount
                 ...fetched,
                 clientSeed: session.clientSeed,
               };
+              reusedStoredSession = true;
             }
           } catch {
             writeStoredSession(variant, null);
@@ -630,54 +649,72 @@ export function useTeenPattiGame(variant = "classic", enabled = true, bootAmount
           }
         }
 
-        if (!data) {
-          data = await createPublicSessionOnce(variant, bootAmount);
-        }
-
         const activePlatformToken = getCurrentPlatformToken();
-        let consecutivePollErrors = 0;
-        const matchmakingStartedAt = Date.now();
-        while (!cancelled && data?.playerStatus === "matchmaking" && !data?.tableId) {
-          if (Date.now() - matchmakingStartedAt > 30000) {
-            writeStoredSession(variant, null);
-            sessionRef.current = null;
-            throw new Error("Matchmaking timed out. Please try joining the table again.");
+        let retriedWithFreshSession = false;
+
+        while (!cancelled) {
+          if (!data) {
+            data = await createPublicSessionOnce(variant, bootAmount);
+            reusedStoredSession = false;
           }
-          const clientSeed = data.clientSeed || session?.clientSeed;
-          sessionRef.current = {
-            playerId: data.playerId,
-            playerToken: data.playerToken,
-            clientSeed,
-            platformToken: activePlatformToken,
-          };
-          writeStoredSession(variant, sessionRef.current);
-          setError("Teen Patti matchmaking is finding the right table. Please wait.");
-          await new Promise((resolve) => window.setTimeout(resolve, 500));
+
+          let consecutivePollErrors = 0;
+          const matchmakingStartedAt = Date.now();
+          while (!cancelled && data?.playerStatus === "matchmaking" && !data?.table) {
+            if (Date.now() - matchmakingStartedAt > 30000) {
+              writeStoredSession(variant, null);
+              sessionRef.current = null;
+              throw new Error("Matchmaking timed out. Please try joining the table again.");
+            }
+            const clientSeed = data.clientSeed || session?.clientSeed;
+            sessionRef.current = {
+              playerId: data.playerId,
+              playerToken: data.playerToken,
+              clientSeed,
+              platformToken: activePlatformToken,
+            };
+            writeStoredSession(variant, sessionRef.current);
+            setError("Teen Patti matchmaking is finding the right table. Please wait.");
+            await new Promise((resolve) => window.setTimeout(resolve, 500));
+            if (cancelled) {
+              return;
+            }
+            try {
+              const polled = await fetchPublicSession(data.playerId, data.playerToken, variant);
+              data = { ...polled, clientSeed, platformToken: activePlatformToken };
+              consecutivePollErrors = 0;
+            } catch (pollError) {
+              consecutivePollErrors += 1;
+              if (consecutivePollErrors >= 6) {
+                writeStoredSession(variant, null);
+                sessionRef.current = null;
+                throw pollError;
+              }
+            }
+          }
+
           if (cancelled) {
             return;
           }
-          try {
-            const polled = await fetchPublicSession(data.playerId, data.playerToken, variant);
-            data = { ...polled, clientSeed, platformToken: activePlatformToken };
-            consecutivePollErrors = 0;
-          } catch (pollError) {
-            consecutivePollErrors += 1;
-            if (consecutivePollErrors >= 6) {
-              writeStoredSession(variant, null);
-              sessionRef.current = null;
-              throw pollError;
-            }
+
+          if (data?.table && data?.playerStatus !== "left") {
+            break;
           }
+
+          // If a resumed stored session turned stale/left, seamlessly join once with a fresh session.
+          writeStoredSession(variant, null);
+          sessionRef.current = null;
+          if (reusedStoredSession && !retriedWithFreshSession) {
+            retriedWithFreshSession = true;
+            session = null;
+            data = null;
+            continue;
+          }
+          throw new Error("Unable to assign a table for this session. Please try again.");
         }
 
         if (cancelled) {
           return;
-        }
-
-        if (!data?.table || data?.playerStatus === "left") {
-          writeStoredSession(variant, null);
-          sessionRef.current = null;
-          throw new Error("Unable to assign a table for this session. Please try again.");
         }
 
         await waitForInitialLoadingDelay(loadingStartedAt);

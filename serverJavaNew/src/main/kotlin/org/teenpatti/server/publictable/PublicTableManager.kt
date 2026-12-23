@@ -562,10 +562,12 @@ internal class PublicTableManager(
             ?: session.id
 
     private fun tryAssignMatchmakingTable(sessions: List<PublicPlayerSessionState>) {
+        val validSessions = mutableListOf<PublicPlayerSessionState>()
         try {
-            assignMatchmakingTable(sessions)
+            validSessions.addAll(assignMatchmakingTable(sessions))
         } catch (error: Exception) {
-            sessions.forEach { session -> failMatchmakingSession(session, error) }
+            val targets = if (validSessions.isNotEmpty()) validSessions else sessions
+            targets.forEach { session -> failMatchmakingSession(session, error) }
         }
     }
 
@@ -587,35 +589,60 @@ internal class PublicTableManager(
         saveSession(current)
     }
 
-    private fun assignMatchmakingTable(sessions: List<PublicPlayerSessionState>) {
+    private fun assignMatchmakingTable(sessions: List<PublicPlayerSessionState>): List<PublicPlayerSessionState> {
         val tier = sessionTier(sessions.first())
         val table = createTable(tier)
         val seating = seating(table)
-        seating.seatedPlayerIds = sessions.map { it.id }.toMutableList()
+        val roundId = idGenerator.newId()
+        val tableBootAmount = tableBootAmount(table)
+        val validSessions = mutableListOf<PublicPlayerSessionState>()
+        val debitedSessions = mutableListOf<PublicPlayerSessionState>()
+        // Debit each player individually so a single failed debit never kills peers in the same batch.
+        for (session in sessions) {
+            try {
+                platformWalletService?.debit(
+                    platformRef(session),
+                    roundId,
+                    "tp:$roundId:${session.id}:boot",
+                    tableBootAmount,
+                    TeenPattiWalletStatement.description(tableBootAmount, "debited", "boot", roundId, table.tableId),
+                )
+                validSessions.add(session)
+                debitedSessions.add(session)
+            } catch (error: Exception) {
+                failMatchmakingSession(session, error)
+            }
+        }
+        if (validSessions.isEmpty()) {
+            discardUnstartedTable(table)
+            return emptyList()
+        }
+        seating.seatedPlayerIds = validSessions.map { it.id }.toMutableList()
         // Always fill remaining seats with bots (1 real + 4 bots, 2 reals + 3 bots, …).
         val participants = buildParticipants(table, seating.seatedPlayerIds)
-        val roundId = idGenerator.newId()
         try {
-            debitBootsIfNeeded(table, participants, roundId)
+            table.service.startRound(participants, roundId)
         } catch (error: Exception) {
+            refundDebitedBoots(table, debitedSessions, roundId)
             discardUnstartedTable(table)
-            throw error
+            validSessions.forEach { session -> failMatchmakingSession(session, error) }
+            return emptyList()
         }
-        sessions.forEach { session ->
+        validSessions.forEach { session ->
             session.tableId = table.tableId
             activatePublicSession(session.id, table.tableId)
         }
-        table.service.startRound(participants, roundId)
         val botCount = participants.count { it.isBot }
         GameEventLog.info(
             "matchmaking_assigned",
             "variantId" to config.variant.id,
             "lobbyId" to table.tableId,
             "roundId" to roundId,
-            "humanPlayers" to sessions.size,
+            "humanPlayers" to validSessions.size,
             "botPlayers" to botCount,
         )
         notifyTableUpdated(table, "matchmaking_assigned")
+        return validSessions
     }
 
     private fun createManagedTable(state: TableState, leaseOwned: Boolean): ManagedPublicTable {

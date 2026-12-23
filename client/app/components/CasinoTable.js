@@ -1402,92 +1402,122 @@ export default function CasinoTable({
               ) : null}
 
               {showRoundCompleteOverlay ? (
-                <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[34] flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:pb-5">
-                  <div className="pointer-events-auto flex w-full max-w-[22rem] flex-col items-center gap-3 rounded-[22px] border border-[#ffffff18] bg-[linear-gradient(180deg,rgba(7,44,48,0.48),rgba(3,16,19,0.58))] px-5 py-4 text-center shadow-[0_22px_40px_rgba(0,0,0,0.22)] backdrop-blur-[10px]">
-                    {potLimitReached && !isQueuedSpectator ? (
-                      <div className="rounded-full border border-[#ffd08a]/35 bg-[rgba(88,52,18,0.88)] px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-[#ffe8bf]">
-                        Pot Limit Reached This Round
+                <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[34] flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] sm:px-4 sm:pb-4">
+                  <div className="pointer-events-auto relative w-full max-w-[26rem] overflow-hidden rounded-[14px] border border-[#d8b15a]/38 bg-[#120709] text-left shadow-[0_18px_42px_rgba(0,0,0,0.78)]">
+                    {/* Crisp top countdown bar */}
+                    {!isPrivateMode ? (
+                      <div className="h-[3px] w-full bg-white/8">
+                        <div
+                          className={`h-full transition-[width] duration-300 ease-linear ${
+                            (nextRoundDecision?.secondsRemaining ?? 0) <= 3
+                              ? "bg-[#e5534b]"
+                              : "bg-[#d8a73c]"
+                          }`}
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.max(0, ((nextRoundDecision?.millisecondsRemaining ?? 0) / 15000) * 100),
+                            ).toFixed(1)}%`,
+                          }}
+                        />
                       </div>
                     ) : null}
 
-                    <div>
-                      <strong className="block text-lg font-black text-white sm:text-xl">
-                        {isQueuedSpectator
-                          ? (isPrivateMode ? "Waiting to join next round" : "You are in for the next round")
-                          : isWinningViewer
-                            ? (isPrivateMode && isHost ? "Start next round?" : "Play next round?")
-                            : isPrivateMode && isHost
-                              ? "Start another round?"
-                              : "Play another round?"}
-                      </strong>
-                      <span className="mt-1.5 block text-sm font-medium text-white/86 sm:text-[15px]">
-                        {isQueuedSpectator
-                          ? `You will be seated automatically as soon as the ${isPrivateMode ? "host starts" : "next"} round begins.`
-                          : isWinningViewer
-                            ? viewerReady
-                              ? (isPrivateMode
-                                  ? (isHost
-                                      ? (canStartNextRound
-                                          ? "Everyone is ready. Start the next round when you want."
-                                          : "Wait for another player to join or get ready before starting the next round.")
-                                      : "You are ready for the host to start the next round.")
-                                  : "You are in for the next round.")
-                              : roundWinSummary
-                            : viewerReady
-                              ? (isPrivateMode
-                                  ? (isHost
-                                      ? (canStartNextRound
-                                          ? "Everyone is ready. Start the next round when you want."
-                                          : "Wait for another player to join or get ready before starting the next round.")
-                                      : "You are ready. Waiting for the host to start the next round.")
-                                  : "You are in for the next round.")
-                              : roundWinSummary}
-                      </span>
-                    </div>
+                    <div className="px-4 py-3.5">
+                      {potLimitReached && !isQueuedSpectator ? (
+                        <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#f0c060]">
+                          Pot limit reached
+                        </div>
+                      ) : null}
 
-                    {!isQueuedSpectator && isWinningViewer && finalPayout > 0 ? (
-                      <div className="rounded-full border border-[#3be7de]/24 bg-black/22 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#a6fff2]">
-                        {finalPayout !== displayPotWinAmount
-                          ? `You receive ${formatCurrencyAmount(finalPayout, currency, lang)} after commission`
-                          : `Final payout ${formatCurrencyAmount(finalPayout, currency, lang)}`}
-                      </div>
-                    ) : null}
+                      {/* Header row: title + compact numeric timer */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <strong className="block text-[15px] font-extrabold leading-tight tracking-[-0.01em] text-[#fff6e3] sm:text-[16px]">
+                            {isQueuedSpectator
+                              ? (isPrivateMode ? "Waiting for next round" : "Joined for next round")
+                              : isWinningViewer
+                                ? (isPrivateMode && isHost ? "Start next round?" : "Play next round?")
+                                : isPrivateMode && isHost
+                                  ? "Start another round?"
+                                  : "Play another round?"}
+                          </strong>
+                          <span className="mt-1 block text-[12.5px] font-medium leading-snug text-white/70">
+                            {isQueuedSpectator
+                              ? `You will be seated when the ${isPrivateMode ? "host starts" : "next"} round begins.`
+                              : viewerReady
+                                ? (isPrivateMode
+                                    ? (isHost
+                                        ? (canStartNextRound
+                                            ? "Everyone is ready. Start when you want."
+                                            : "Waiting for another player to join or get ready.")
+                                        : "Ready. Waiting for the host to start.")
+                                    : "You're in for the next round.")
+                                : roundWinSummary}
+                          </span>
+                        </div>
 
-                    <div className="rounded-full border border-white/12 bg-white/8 px-4 py-2 text-[13px] font-bold uppercase tracking-[0.14em] text-white/90">
-                      {isPrivateMode
-                        ? isQueuedSpectator
-                          ? "Waiting for host"
-                          : isHost
-                            ? (canStartNextRound ? "Start when ready" : "Waiting for players")
-                            : viewerReady
-                              ? "Waiting for host"
-                              : "Ready up"
-                        : viewerReady || isQueuedSpectator
-                          ? `Round will begin in ${nextRoundDecision?.secondsRemaining ?? 0}s`
-                          : `${nextRoundDecision?.secondsRemaining ?? 0}s to decide`}
-                    </div>
-
-                    {isQueuedSpectator || (viewerReady && !showHostStartAction) ? null : (
-                      <div className="flex flex-wrap justify-center gap-2">
-                        <ActionPillButton
-                          tone="green"
-                          onClick={() => {
-                            void handleNextRoundAccept();
-                          }}
-                          disabled={acting || (isPrivateMode && isHost && !canStartNextRound)}
+                        <div
+                          className={`shrink-0 rounded-[8px] border px-2.5 py-1 text-center tabular-nums ${
+                            !isPrivateMode && (nextRoundDecision?.secondsRemaining ?? 0) <= 3
+                              ? "border-[#e5534b]/45 bg-[#3d1212] text-[#ffaaa5]"
+                              : "border-white/12 bg-white/[0.06] text-[#f5e3b3]"
+                          }`}
                         >
-                          {isPrivateMode && isHost ? "Start" : "Play"}
-                        </ActionPillButton>
-                        <ActionPillButton
-                          onClick={() => {
-                            void handleNextRoundDecline();
-                          }}
-                          disabled={acting}
-                        >
-                          No
-                        </ActionPillButton>
+                          <span className="block text-[13px] font-black leading-none">
+                            {isPrivateMode
+                              ? "—"
+                              : `${nextRoundDecision?.secondsRemaining ?? 0}s`}
+                          </span>
+                        </div>
                       </div>
-                    )}
+
+                      {/* Clean payout line (winners only, no nested pill) */}
+                      {!isQueuedSpectator && isWinningViewer && finalPayout > 0 ? (
+                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-[12px]">
+                          <span className="font-medium text-white/60">
+                            {finalPayout !== displayPotWinAmount
+                              ? "Net payout (after commission)"
+                              : "Final payout"}
+                          </span>
+                          <strong className="font-extrabold text-[#5ae082] tabular-nums">
+                            +{formatCurrencyAmount(finalPayout, currency, lang)}
+                          </strong>
+                        </div>
+                      ) : null}
+
+                      {/* Actions */}
+                      {isQueuedSpectator || (viewerReady && !showHostStartAction) ? (
+                        <div className="mt-3 border-t border-white/10 pt-2.5 text-[11px] font-semibold text-white/58">
+                          {isPrivateMode
+                            ? "Waiting for host to start..."
+                            : `Next round starts in ${nextRoundDecision?.secondsRemaining ?? 0}s`}
+                        </div>
+                      ) : (
+                        <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void handleNextRoundAccept();
+                            }}
+                            disabled={acting || (isPrivateMode && isHost && !canStartNextRound)}
+                            className="inline-flex h-[42px] cursor-pointer items-center justify-center rounded-[10px] border border-[#5be082]/45 bg-[linear-gradient(180deg,#1f9f49_0%,#147232_100%)] px-4 text-[13px] font-extrabold uppercase tracking-[0.08em] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] transition hover:brightness-110 active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            {isPrivateMode && isHost ? "Start" : "Play"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void handleNextRoundDecline();
+                            }}
+                            disabled={acting}
+                            className="inline-flex h-[42px] cursor-pointer items-center justify-center rounded-[10px] border border-white/14 bg-white/[0.08] px-4 text-[13px] font-extrabold uppercase tracking-[0.08em] text-white/85 transition hover:bg-white/[0.14] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            No
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               ) : null}

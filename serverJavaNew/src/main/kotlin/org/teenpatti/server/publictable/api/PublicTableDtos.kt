@@ -3,6 +3,7 @@ package org.teenpatti.server.publictable.api
 internal class PublicJoinRequest(
     val playerName: String? = null,
     val clientSeed: String? = null,
+    val bootAmount: Int? = null,
 )
 
 internal class PublicActionRequest(

@@ -1,5 +1,6 @@
 package org.teenpatti.server.publictable.bots
 
+import org.teenpatti.server.common.RandomSource
 import org.teenpatti.server.config.GameConfig
 import org.teenpatti.server.game.RoundState
 import org.teenpatti.server.game.SeatState
@@ -11,13 +12,14 @@ import org.teenpatti.server.publictable.BotDecisionContext
  * - After 3 jokers are revealed → see
  * - High Card → pack (heads-up → show)
  * - Pair / Color / Sequence → side show; after a win → side show again; heads-up → show
- * - Pure Sequence / Trail → raise; heads-up → show
+ * - Pure Sequence / Trail → mix of chaal and raise; heads-up → show
  *
  * Hand strength includes all revealed shared joker ranks. Side show is auto-accepted
  * by the variant.
  */
 internal class JhanduBotPolicy(
     private val config: GameConfig,
+    private val randomSource: RandomSource,
 ) : BotVariantPolicy {
     override fun supports(variantId: String): Boolean = variantId.equals("jhandu", ignoreCase = true)
 
@@ -72,18 +74,25 @@ internal class JhanduBotPolicy(
         BotDecisionSupport.addScore(context, "sideshow", 0.0, 0.0, 0.0, "Jhandu sideshow option.")
 
         when (evaluation.category) {
-            // Trail / Pure Sequence → raise; heads-up → show
+            // Trail / Pure Sequence → mix of chaal and raise; heads-up → show
             6, 5 -> {
                 context.chosenAction =
-                    when {
-                        canShow -> "show"
-                        else -> BotDecisionSupport.firstLegal(context, "raise", "chaal", "pack")
+                    if (canShow) {
+                        "show"
+                    } else {
+                        val roll = randomSource.nextDouble()
+                        if (roll < 0.55) {
+                            BotDecisionSupport.firstLegal(context, "chaal", "raise", "pack")
+                        } else {
+                            BotDecisionSupport.firstLegal(context, "raise", "chaal", "pack")
+                        }
                     }
                 context.rationale =
                     when (context.chosenAction) {
                         "show" -> "Jhandu: $label is heads-up, so the bot shows down."
-                        "raise" -> "Jhandu: $label plays a raise after all 3 jokers are revealed."
-                        else -> "Jhandu: $label wanted a raise, so the bot used the strongest legal continue."
+                        "raise" -> "Jhandu: $label mixes in a raise after all 3 jokers are revealed."
+                        "chaal" -> "Jhandu: $label plays chaal to keep the betting natural."
+                        else -> "Jhandu: $label used the strongest legal continue."
                     }
             }
 

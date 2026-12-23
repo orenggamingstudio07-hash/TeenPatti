@@ -69,6 +69,24 @@ internal class ConfigSmokeTest {
         assertEquals("ALPHA-TEST", result.operationsDefaultPartnerCode)
     }
 
+    @Test
+    fun appEnvironmentParsesBootPotTiersAndLowBalanceToggle() {
+        val appConfig = AppEnvironmentConfig()
+        val environment =
+            MockEnvironment().also {
+                it.setProperty("BOOT_POT_TIERS", "5:500,10:1000,25:2500,50:5000,100:10000")
+                it.setProperty("LOW_BALANCE_CHECK_ENABLED", "false")
+                it.setProperty("LOW_BALANCE_POT_PERCENT", "50")
+            }
+
+        val result = appConfig.appEnvironment(environment)
+
+        assertEquals(listOf(5, 10, 25, 50, 100), result.bootPotTiers.map { it.bootAmount })
+        assertEquals(listOf(500, 1000, 2500, 5000, 10000), result.bootPotTiers.map { it.maxPotAmount })
+        assertEquals(false, result.lowBalanceCheckEnabled)
+        assertEquals(50, result.lowBalancePotPercent)
+    }
+
     private fun completePlatformEnv(): MockEnvironment =
         MockEnvironment().also {
             it.setProperty("PLATFORM_ENABLED", "true")

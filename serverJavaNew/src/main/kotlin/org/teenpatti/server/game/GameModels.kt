@@ -197,6 +197,7 @@ internal class RoundState {
     var dealerTipState: DealerTipState? = null
     var provablyFair: ProvablyFairState? = null
     var variantState: RoundVariantState? = null
+    var botsOnlyShowdownPotPercent: Int? = null
 }
 
 internal class TableHistoryItem {

@@ -159,7 +159,7 @@ function RoundHistoryCard({ item, currency = "INR", lang = "en" }) {
         {item.reason || "Completed round"}
       </p>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Metric label="Round ID" value={item.roundId || "—"} />
         <Metric label="Settled" value={formatTimestamp(item.settledAt, lang, currency)} />
         <Metric label="Total Bet" value={formatAmount(totalBetAmount, currency, lang)} tone="accent" />
@@ -167,10 +167,7 @@ function RoundHistoryCard({ item, currency = "INR", lang = "en" }) {
         <Metric label="Table Pot" value={formatAmount(item.potAmount, currency, lang)} />
         <Metric label="Winning Hand" value={item.winningHand || "N/A"} />
         <Metric label="Dealer Tip" value={formatAmount(item.dealerTip, currency, lang)} />
-        <Metric label="Before Tip" value={formatAmount(item.winnerReceivableBeforeTip, currency, lang)} />
-        <Metric label="Boot Commission" value={formatAmount(item.bootCommission, currency, lang)} />
         <Metric label="Win Commission" value={formatAmount(item.winCommission, currency, lang)} />
-        <Metric label="Casino Total" value={formatAmount(item.casinoCommissionTotal, currency, lang)} />
         <Metric label="Net Result" value={formatAmount(item.resultAmount, currency, lang)} tone={playerWon ? "win" : "loss"} />
       </div>
 
@@ -241,7 +238,7 @@ function WalletTransactionCard({ item, txnType, currency = "INR", lang = "en" })
         {item.description || (isCredit ? "Platform credit" : "Platform debit")}
       </p>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Metric label="Txn ID" value={shortenId(item.txnId, 14)} />
         <Metric label="Round ID" value={item.roundId || "—"} />
         <Metric label="Created" value={formatTimestamp(item.createdAt, lang, currency)} />

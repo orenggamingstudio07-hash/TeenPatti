@@ -109,10 +109,11 @@ export function clearStoredPublicSession(variant) {
   pendingPublicSessionRequests.delete(getPendingRequestKey(variant));
 }
 
-function createPublicSessionOnce(variant) {
+function createPublicSessionOnce(variant, bootAmount = null) {
   const platformContext = getPlatformLaunchContext();
   const platformToken = String(platformContext?.token || "").trim();
-  const key = getPendingRequestKey(variant, platformToken);
+  const bootKey = typeof bootAmount === "number" && bootAmount > 0 ? `:boot=${bootAmount}` : "";
+  const key = `${getPendingRequestKey(variant, platformToken)}${bootKey}`;
   const pending = pendingPublicSessionRequests.get(key);
   if (pending) {
     return pending;
@@ -121,8 +122,8 @@ function createPublicSessionOnce(variant) {
   const request = (async () => {
     const clientSeed = createClientSeed();
     const data = platformContext
-      ? await createPlatformPublicSession(platformContext, platformContext.gameId, clientSeed, variant)
-      : await joinPublicTable(undefined, clientSeed, variant);
+      ? await createPlatformPublicSession(platformContext, platformContext.gameId, clientSeed, variant, bootAmount)
+      : await joinPublicTable(undefined, clientSeed, variant, bootAmount);
 
     return {
       ...data,
@@ -193,7 +194,7 @@ function waitForInitialLoadingDelay(startedAt) {
   });
 }
 
-export function useTeenPattiGame(variant = "classic", enabled = true) {
+export function useTeenPattiGame(variant = "classic", enabled = true, bootAmount = null) {
   const [tableState, setTableState] = useState(null);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
@@ -614,7 +615,7 @@ export function useTeenPattiGame(variant = "classic", enabled = true) {
         }
 
         if (!data) {
-          data = await createPublicSessionOnce(variant);
+          data = await createPublicSessionOnce(variant, bootAmount);
         }
 
         const activePlatformToken = getCurrentPlatformToken();
@@ -687,6 +688,7 @@ export function useTeenPattiGame(variant = "classic", enabled = true) {
           }
 
           setError(nextError.message);
+          setErrorCode(nextError?.code || "");
           setLoading(false);
         }
       }
@@ -705,7 +707,7 @@ export function useTeenPattiGame(variant = "classic", enabled = true) {
       socketRef.current?.close();
       socketRef.current = null;
     };
-  }, [variant, enabled, applyState]);
+  }, [variant, enabled, applyState, bootAmount]);
 
   async function runAction(actionType, payload) {
     if (acting || !sessionRef.current) {

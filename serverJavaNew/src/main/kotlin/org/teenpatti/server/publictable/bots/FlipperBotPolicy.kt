@@ -1,5 +1,6 @@
 package org.teenpatti.server.publictable.bots
 
+import org.teenpatti.server.common.RandomSource
 import org.teenpatti.server.config.GameConfig
 import org.teenpatti.server.game.RoundState
 import org.teenpatti.server.game.SeatState
@@ -10,10 +11,11 @@ import org.teenpatti.server.publictable.BotDecisionContext
  * - High Card (with or without Ace) → pack (heads-up → show)
  * - Pair → side show; after deny → side show again; after win → chaal once, then side show again
  * - Sequence / Color → chaal only
- * - Pure Sequence / Trail → raise
+ * - Pure Sequence / Trail → mix of chaal and raise
  */
 internal class FlipperBotPolicy(
     private val config: GameConfig,
+    private val randomSource: RandomSource,
 ) : BotVariantPolicy {
     override fun supports(variantId: String): Boolean = variantId.equals("flipper", ignoreCase = true)
 
@@ -41,12 +43,18 @@ internal class FlipperBotPolicy(
 
         when (evaluation.category) {
             6, 5 -> {
-                context.chosenAction = BotDecisionSupport.firstLegal(context, "raise", "chaal", "pack")
-                context.rationale =
-                    if (context.chosenAction == "raise") {
-                        "Flipper: $label plays a raise."
+                val roll = randomSource.nextDouble()
+                context.chosenAction =
+                    if (roll < 0.55) {
+                        BotDecisionSupport.firstLegal(context, "chaal", "raise", "pack")
                     } else {
-                        "Flipper: $label wanted a raise, so the bot used the strongest legal continue."
+                        BotDecisionSupport.firstLegal(context, "raise", "chaal", "pack")
+                    }
+                context.rationale =
+                    when (context.chosenAction) {
+                        "raise" -> "Flipper: $label mixes in a raise."
+                        "chaal" -> "Flipper: $label plays chaal to keep the betting natural."
+                        else -> "Flipper: $label used the strongest legal continue."
                     }
             }
 

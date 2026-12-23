@@ -1,5 +1,6 @@
 package org.teenpatti.server.publictable
 
+import org.teenpatti.server.common.AppException
 import org.teenpatti.server.common.ClockProvider
 import org.teenpatti.server.common.IdGenerator
 import org.teenpatti.server.common.BotUsernames
@@ -8,6 +9,7 @@ import org.teenpatti.server.common.ScheduledTask
 import org.teenpatti.server.common.Scheduler
 import org.teenpatti.server.common.TokenSupport
 import org.teenpatti.server.common.GameEventLog
+import org.teenpatti.server.config.BootPotTier
 import org.teenpatti.server.config.GameConfig
 import org.teenpatti.server.game.*
 import org.teenpatti.server.infrastructure.persistence.PublicSessionRepository
@@ -40,6 +42,9 @@ internal class PublicTableManager(
     private val matchmakingCoordinator: MatchmakingCoordinator? = null,
     private val matchmakingWindowMs: Long = PUBLIC_TABLE_JOIN_WAIT_MS,
     private val matchmakingPvpThreshold: Int = 1,
+    private val bootPotTiers: List<BootPotTier> = emptyList(),
+    private val lowBalanceCheckEnabled: Boolean = false,
+    private val lowBalancePotPercent: Int = 50,
 ) {
     private val tables = LinkedHashMap<String, ManagedPublicTable>()
     private val players = LinkedHashMap<String, PublicPlayerSessionState>()
@@ -58,25 +63,38 @@ internal class PublicTableManager(
     }
 
     @Synchronized
-    fun joinPublicTable(playerName: String?, clientSeed: String?): Map<String, Any?> {
-        return joinPublicTable(playerName, clientSeed, null)
+    fun joinPublicTable(playerName: String?, clientSeed: String?, requestedBootAmount: Int? = null): Map<String, Any?> {
+        return joinPublicTable(playerName, clientSeed, null, requestedBootAmount)
     }
 
     @Synchronized
-    fun joinPlatformPublicTable(platformSession: PlatformSession, clientSeed: String?, ip: String?): Map<String, Any?> {
+    fun joinPlatformPublicTable(
+        platformSession: PlatformSession,
+        clientSeed: String?,
+        ip: String?,
+        requestedBootAmount: Int? = null,
+    ): Map<String, Any?> {
         val name = platformSession.user.username.ifBlank { platformSession.userId }
-        return joinPublicTable(name, clientSeed, PlatformJoinContext(platformSession, ip))
+        return joinPublicTable(name, clientSeed, PlatformJoinContext(platformSession, ip), requestedBootAmount)
     }
 
-    private fun joinPublicTable(playerName: String?, clientSeed: String?, platformContext: PlatformJoinContext?): Map<String, Any?> {
+    private fun joinPublicTable(
+        playerName: String?,
+        clientSeed: String?,
+        platformContext: PlatformJoinContext?,
+        requestedBootAmount: Int?,
+    ): Map<String, Any?> {
+        val tier = resolveTier(requestedBootAmount)
+        val balanceToCheck = platformContext?.session?.user?.balance ?: config.initialBalance
+        validateBalanceForTier(balanceToCheck, tier)
         val now = clockProvider.nowIso()
         val rawToken = idGenerator.newId()
         if (matchmakingCoordinator != null) {
-            return enqueueForMatchmaking(playerName, clientSeed, platformContext, now, rawToken)
+            return enqueueForMatchmaking(playerName, clientSeed, platformContext, now, rawToken, tier)
         }
-        var table = findTableForJoin()
+        var table = findTableForMatchmakingJoin(null, tier)
         if (table == null) {
-            table = createTable()
+            table = createTable(tier)
         }
         val session = PublicPlayerSessionState()
         session.id = idGenerator.newId()
@@ -85,6 +103,8 @@ internal class PublicTableManager(
         session.tokenHash = TokenSupport.hashToken(rawToken)
         session.clientSeed = TokenSupport.requireClientSeed(clientSeed)
         session.displayName = normalizePlayerName(playerName)
+        session.selectedBootAmount = tier.bootAmount
+        session.selectedMaxPotAmount = tier.maxPotAmount
         if (platformContext != null) {
             session.platformUserId = platformContext.session.userId
             session.platformToken = platformContext.session.token
@@ -117,6 +137,7 @@ internal class PublicTableManager(
         platformContext: PlatformJoinContext?,
         now: String,
         rawToken: String,
+        tier: BootPotTier,
     ): Map<String, Any?> {
         val session = PublicPlayerSessionState()
         session.id = idGenerator.newId()
@@ -125,6 +146,8 @@ internal class PublicTableManager(
         session.tokenHash = TokenSupport.hashToken(rawToken)
         session.clientSeed = TokenSupport.requireClientSeed(clientSeed)
         session.displayName = normalizePlayerName(playerName)
+        session.selectedBootAmount = tier.bootAmount
+        session.selectedMaxPotAmount = tier.maxPotAmount
         if (platformContext != null) {
             session.platformUserId = platformContext.session.userId
             session.platformToken = platformContext.session.token
@@ -340,24 +363,27 @@ internal class PublicTableManager(
             false
         }
 
-    private fun createTable(): ManagedPublicTable {
+    private fun createTable(): ManagedPublicTable = createTable(defaultTier())
+
+    private fun createTable(tier: BootPotTier): ManagedPublicTable {
         while (true) {
             val tableId = idGenerator.newId()
             if (tableRepository.loadTable(tableId) != null) {
                 continue
             }
+            val tableConfig = configForTable(tableId, tier)
             val state = TableState()
             state.id = tableId
             state.tableType = "public_table"
             state.variantId = config.variant.id
             state.status = "idle"
-            state.config = config
+            state.config = tableConfig
             state.publicSeating = PublicSeatingState()
             state.createdAt = clockProvider.nowIso()
             state.updatedAt = state.createdAt
             val service =
                 RoundTableService(
-                    configForTable(tableId),
+                    tableConfig,
                     tableRepository,
                     roundHistoryRepository,
                     clockProvider,
@@ -435,7 +461,11 @@ internal class PublicTableManager(
             return emptyList()
         }
         val groupSize = config.playerCount
-        val groups = buildDistinctMatchmakingGroups(stillQueued, groupSize)
+        val groups =
+            stillQueued
+                .groupBy(::sessionTier)
+                .values
+                .flatMap { tierSessions -> buildDistinctMatchmakingGroups(tierSessions, groupSize) }
         val assignableCount = groups.sumOf { it.size }
         GameEventLog.info(
             "matchmaking_pvp_batch",
@@ -540,7 +570,8 @@ internal class PublicTableManager(
     }
 
     private fun assignMatchmakingTable(sessions: List<PublicPlayerSessionState>) {
-        val table = createTable()
+        val tier = sessionTier(sessions.first())
+        val table = createTable(tier)
         val seating = seating(table)
         seating.seatedPlayerIds = sessions.map { it.id }.toMutableList()
         // Always fill remaining seats with bots (1 real + 4 bots, 2 reals + 3 bots, …).
@@ -570,9 +601,16 @@ internal class PublicTableManager(
     }
 
     private fun createManagedTable(state: TableState, leaseOwned: Boolean): ManagedPublicTable {
+        val storedConfig = state.config
+        val tier =
+            if (storedConfig.bootAmount > 0 && storedConfig.maxPotAmount > 0) {
+                BootPotTier(storedConfig.bootAmount, storedConfig.maxPotAmount)
+            } else {
+                defaultTier()
+            }
         val service =
             RoundTableService(
-                configForTable(state.id),
+                configForTable(state.id, tier),
                 tableRepository,
                 roundHistoryRepository,
                 clockProvider,
@@ -607,8 +645,12 @@ internal class PublicTableManager(
 
     private fun findTableForJoin(): ManagedPublicTable? = findTableForMatchmakingJoin(null)
 
-    private fun findTableForMatchmakingJoin(session: PublicPlayerSessionState?): ManagedPublicTable? {
+    private fun findTableForMatchmakingJoin(
+        session: PublicPlayerSessionState?,
+        requestedTier: BootPotTier? = null,
+    ): ManagedPublicTable? {
         val identity = session?.let(::matchmakingIdentity)
+        val tier = requestedTier ?: session?.let(::sessionTier)
 
         for (table in tables.values) {
             if (!table.leaseOwned) {
@@ -616,6 +658,12 @@ internal class PublicTableManager(
             }
             if (table.service.state.round != null) {
                 continue
+            }
+            if (tier != null) {
+                val tableConfig = table.service.state.config
+                if (tableConfig.bootAmount != tier.bootAmount || tableConfig.maxPotAmount != tier.maxPotAmount) {
+                    continue
+                }
             }
             if (identity != null && tableHasMatchmakingIdentity(table, identity)) {
                 continue
@@ -733,8 +781,15 @@ internal class PublicTableManager(
         val availableSlots = maxOf(0, config.playerCount - retained.size)
         val promoted = waitingEligible.take(availableSlots)
         val remainingWaiting = waitingEligible.drop(promoted.size).toMutableList()
+        val lobbyPromoted =
+            pullLobbyPlayersForNextRound(
+                table,
+                retained + promoted,
+                maxOf(0, availableSlots - promoted.size),
+            )
+        val allPromoted = promoted + lobbyPromoted
 
-        val nextSeatedPlayerIds = retained + promoted
+        val nextSeatedPlayerIds = retained + allPromoted
         if (nextSeatedPlayerIds.isEmpty()) {
             cleanupTableIfEmpty(table)
             return
@@ -744,7 +799,7 @@ internal class PublicTableManager(
         val debitedSessions = debitBootsIfNeeded(table, participants, roundId)
         try {
             retained.forEach { activatePublicSession(it, table.tableId) }
-            promoted.forEach { activatePublicSession(it, table.tableId) }
+            allPromoted.forEach { activatePublicSession(it, table.tableId) }
             remainingWaiting.forEach { playerId ->
                 val session = loadSession(playerId)
                 if (session != null) {
@@ -758,12 +813,12 @@ internal class PublicTableManager(
                 addAll(nextSeatedPlayerIds)
             }
             seating.waitingPlayerIds = remainingWaiting
-            val allPromotedCount = promoted.size
+            val allPromotedCount = allPromoted.size
             seating.lastPromotionMessage =
                 if (allPromotedCount == 0) {
                     null
                 } else if (allPromotedCount == 1) {
-                    val newPlayerId = promoted.first()
+                    val newPlayerId = allPromoted.first()
                     "${loadSession(newPlayerId)!!.displayName} joins this round."
                 } else {
                     "$allPromotedCount new players joined this round."
@@ -776,6 +831,49 @@ internal class PublicTableManager(
             refundDebitedBoots(table, debitedSessions, roundId)
             throw error
         }
+    }
+
+    private fun pullLobbyPlayersForNextRound(
+        table: ManagedPublicTable,
+        existingPlayerIds: List<String>,
+        maxCount: Int,
+    ): List<String> {
+        val coordinator = matchmakingCoordinator ?: return emptyList()
+        if (maxCount <= 0) {
+            return emptyList()
+        }
+        val tableConfig = table.service.state.config
+        val targetTier =
+            if (tableConfig.bootAmount > 0 && tableConfig.maxPotAmount > 0) {
+                BootPotTier(tableConfig.bootAmount, tableConfig.maxPotAmount)
+            } else {
+                defaultTier()
+            }
+        val usedIdentities =
+            existingPlayerIds
+                .mapNotNull(::loadSession)
+                .map(::matchmakingIdentity)
+                .toMutableSet()
+        val pulled =
+            coordinator.drainMatching(config.variant.id, maxCount) { playerId ->
+                val session = loadSession(playerId) ?: return@drainMatching false
+                if (session.status != "matchmaking" || session.tableId != null || !isLiveMatchmakingPlayer(session)) {
+                    return@drainMatching false
+                }
+                if (sessionTier(session) != targetTier) {
+                    return@drainMatching false
+                }
+                usedIdentities.add(matchmakingIdentity(session))
+            }
+        if (pulled.isNotEmpty()) {
+            GameEventLog.info(
+                "matchmaking_replaced_bots",
+                "variantId" to config.variant.id,
+                "lobbyId" to table.tableId,
+                "promotedCount" to pulled.size,
+            )
+        }
+        return pulled
     }
 
     private fun shouldRetainForNextRound(round: RoundState?, session: PublicPlayerSessionState?): Boolean {
@@ -842,6 +940,7 @@ internal class PublicTableManager(
         roundId: String,
     ): List<PublicPlayerSessionState> {
         val debited = mutableListOf<PublicPlayerSessionState>()
+        val tableBootAmount = tableBootAmount(table)
         try {
             for (participant in participants) {
                 if (participant.isBot) {
@@ -852,8 +951,8 @@ internal class PublicTableManager(
                     platformRef(session),
                     roundId,
                     "tp:$roundId:${session.id}:boot",
-                    config.bootAmount,
-                    TeenPattiWalletStatement.description(config.bootAmount, "debited", "boot", roundId, table.tableId),
+                    tableBootAmount,
+                    TeenPattiWalletStatement.description(tableBootAmount, "debited", "boot", roundId, table.tableId),
                 )
                 debited.add(session)
             }
@@ -869,14 +968,15 @@ internal class PublicTableManager(
         debited: List<PublicPlayerSessionState>,
         roundId: String,
     ) {
+        val tableBootAmount = tableBootAmount(table)
         debited.forEach { session ->
             try {
                 platformWalletService?.refund(
                     platformRef(session),
                     roundId,
                     "tp:$roundId:${session.id}:boot-refund",
-                    config.bootAmount,
-                    TeenPattiWalletStatement.description(config.bootAmount, "credited", "boot refund", roundId, table.tableId),
+                    tableBootAmount,
+                    TeenPattiWalletStatement.description(tableBootAmount, "credited", "boot refund", roundId, table.tableId),
                     "tp:$roundId:${session.id}:boot",
                 )
             } catch (refundError: Exception) {
@@ -886,7 +986,7 @@ internal class PublicTableManager(
                     "playerId" to session.id,
                     "roundId" to roundId,
                     "lobbyId" to table.tableId,
-                    "amount" to config.bootAmount,
+                    "amount" to tableBootAmount,
                 )
             }
         }
@@ -1397,13 +1497,52 @@ internal class PublicTableManager(
         return seating.botSlots.firstOrNull { it.id == botId }
     }
 
-    private fun configForTable(tableId: String): GameConfig {
+    private fun defaultTier(): BootPotTier =
+        BootPotTier(config.bootAmount, config.maxPotAmount)
+
+    private fun resolveTier(requestedBootAmount: Int?): BootPotTier {
+        if (requestedBootAmount == null || requestedBootAmount <= 0) {
+            return defaultTier()
+        }
+        val tiers = bootPotTiers.ifEmpty { listOf(defaultTier()) }
+        return tiers.firstOrNull { it.bootAmount == requestedBootAmount }
+            ?: throw AppException.badRequest("invalid_boot_tier", "Selected table boot amount is not available.")
+    }
+
+    private fun sessionTier(session: PublicPlayerSessionState): BootPotTier {
+        val boot = session.selectedBootAmount
+        val maxPot = session.selectedMaxPotAmount
+        return if (boot != null && boot > 0 && maxPot != null && maxPot >= boot) {
+            BootPotTier(boot, maxPot)
+        } else {
+            defaultTier()
+        }
+    }
+
+    private fun tableBootAmount(table: ManagedPublicTable): Int =
+        table.service.state.config?.bootAmount?.takeIf { it > 0 } ?: config.bootAmount
+
+    private fun validateBalanceForTier(balance: Int, tier: BootPotTier) {
+        if (!lowBalanceCheckEnabled) {
+            return
+        }
+        val minRequired = ((tier.maxPotAmount.toLong() * lowBalancePotPercent + 99L) / 100L).toInt()
+        if (balance < minRequired) {
+            val shortfall = minRequired - balance
+            throw AppException.badRequest(
+                "low_balance_for_table",
+                "Your balance is low to play this table. Add $shortfall to play.",
+            )
+        }
+    }
+
+    private fun configForTable(tableId: String, tier: BootPotTier = defaultTier()): GameConfig {
         val next = GameConfig()
         next.tableId = tableId
-        next.bootAmount = config.bootAmount
-        next.maxPotAmount = config.maxPotAmount
-        next.minStake = config.minStake
-        next.maxStake = config.maxStake
+        next.bootAmount = tier.bootAmount
+        next.maxPotAmount = tier.maxPotAmount
+        next.minStake = tier.bootAmount
+        next.maxStake = maxOf(config.maxStake, tier.maxPotAmount)
         next.maxRoundsBeforeForcedShow = config.maxRoundsBeforeForcedShow
         next.playerCount = config.playerCount
         next.publicTableMaxBots = config.publicTableMaxBots

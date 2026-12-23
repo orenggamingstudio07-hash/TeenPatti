@@ -15,4 +15,14 @@ internal interface MatchmakingCoordinator {
         windowMs: Long,
         resolver: (List<String>) -> List<String>,
     ): Boolean
+
+    /**
+     * Atomically removes and returns up to [maxCount] queued lobby players matching [predicate]
+     * so they can immediately replace bots on a table starting its next round (without spectating).
+     */
+    fun drainMatching(
+        variantId: String,
+        maxCount: Int,
+        predicate: (String) -> Boolean,
+    ): List<String>
 }

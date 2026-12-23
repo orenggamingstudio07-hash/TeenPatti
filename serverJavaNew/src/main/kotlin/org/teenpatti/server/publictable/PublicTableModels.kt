@@ -122,6 +122,8 @@ internal class PublicPlayerSessionState {
     var platformTokenIssuedAt: String? = null
     var lastKnownIp: String? = null
     var status: String = ""
+    var selectedBootAmount: Int? = null
+    var selectedMaxPotAmount: Int? = null
     var nextRoundReady: Boolean = false
     var connected: Boolean = false
     var joinedAt: String? = null

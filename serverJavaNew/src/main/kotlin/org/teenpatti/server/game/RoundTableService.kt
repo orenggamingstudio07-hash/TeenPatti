@@ -799,9 +799,33 @@ internal class RoundTableService(
         return minOf(requestedAmount, potRoom, seat.balance)
     }
 
+    private fun ensureBotsOnlyShowdownPotPercent(round: RoundState): Int =
+        round.botsOnlyShowdownPotPercent
+            ?: BOTS_ONLY_SHOWDOWN_POT_PERCENTS[randomSource.nextInt(BOTS_ONLY_SHOWDOWN_POT_PERCENTS.size)]
+                .also {
+                    round.botsOnlyShowdownPotPercent = it
+                    persistState()
+                }
+
+    private fun isBotsOnlyShowdownThresholdPending(round: RoundState): Boolean {
+        val activeSeats = Engine.getActiveSeats(round)
+        if (activeSeats.size != 2 || activeSeats.any { !it.isBot }) {
+            return false
+        }
+        val targetPercent = ensureBotsOnlyShowdownPotPercent(round)
+        val targetPotAmount = ((config.maxPotAmount.toLong() * targetPercent + 99L) / 100L).toInt()
+        return round.potAmount < targetPotAmount
+    }
+
     private fun finishBotsOnlyShowdown(round: RoundState): Boolean {
         val activeSeats = Engine.getActiveSeats(round)
         if (activeSeats.size != 2 || activeSeats.any { !it.isBot }) {
+            return false
+        }
+        if (!allActivePlayersSeen(round)) {
+            return false
+        }
+        if (isBotsOnlyShowdownThresholdPending(round)) {
             return false
         }
         round.pendingSideShow = null
@@ -1720,7 +1744,17 @@ internal class RoundTableService(
                     if (finishBotsOnlyShowdown(currentRound)) {
                         return@synchronized
                     }
-                    performAction(seat.id, decideBotAction(seat), emptyMap())
+                    var chosenAction = decideBotAction(seat)
+                    if (chosenAction == "show" && isBotsOnlyShowdownThresholdPending(currentRound)) {
+                        val legal = determineLegalTurnActions(currentRound, seat, currentRound.activePlayerIndex)
+                        chosenAction =
+                            when {
+                                legal.contains("chaal") -> "chaal"
+                                legal.contains("blind") -> "blind"
+                                else -> "pack"
+                            }
+                    }
+                    performAction(seat.id, chosenAction, emptyMap())
                 }
             }
         botTimers.add(task)
@@ -2045,5 +2079,6 @@ internal class RoundTableService(
         const val SIDE_SHOW_RESULT_TTL_MS = 15_000L
         const val NEXT_ROUND_DECISION_WINDOW_MS = 15_000L
         const val AGGREGATE_LEASE_DURATION_MS = 30_000L
+        val BOTS_ONLY_SHOWDOWN_POT_PERCENTS = listOf(50, 60, 70, 80, 100)
     }
 }

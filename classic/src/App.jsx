@@ -34,6 +34,8 @@ export default function App() {
     const playFlag = String(searchParams.get("play") || "").trim().toLowerCase();
     const modeParam = String(searchParams.get("mode") || "").trim().toLowerCase();
     const variantParam = String(searchParams.get("variant") || "").trim().toLowerCase();
+    const rawBoot = Number(searchParams.get("boot"));
+    const initialBootAmount = Number.isFinite(rawBoot) && rawBoot > 0 ? Math.floor(rawBoot) : null;
 
     if (roomCode) {
       content = (
@@ -49,7 +51,13 @@ export default function App() {
       modeParam === "table" ||
       variantParam === GAME_VARIANT.id
     ) {
-      content = <GameClient view="public-table" variant={GAME_VARIANT.id} />;
+      content = (
+        <GameClient
+          view="public-table"
+          variant={GAME_VARIANT.id}
+          initialBootAmount={initialBootAmount}
+        />
+      );
     } else {
       content = <GameClient view="public-menu" variant={GAME_VARIANT.id} />;
     }

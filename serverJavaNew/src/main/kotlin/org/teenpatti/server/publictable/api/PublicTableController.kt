@@ -23,7 +23,20 @@ internal class PublicTableController(
             mapOf(
                 "initialBalance" to env.initialBalance,
                 "bootAmount" to env.bootAmount,
+                "maxPotAmount" to env.maxPotAmount,
                 "platformEnabled" to env.platformEnabled,
+                "lowBalanceCheckEnabled" to env.lowBalanceCheckEnabled,
+                "lowBalancePotPercent" to env.lowBalancePotPercent,
+                "bootPotTiers" to
+                    env.bootPotTiers.map { tier ->
+                        val minBalanceRequired =
+                            ((tier.maxPotAmount.toLong() * env.lowBalancePotPercent + 99L) / 100L).toInt()
+                        mapOf(
+                            "bootAmount" to tier.bootAmount,
+                            "maxPotAmount" to tier.maxPotAmount,
+                            "minBalanceRequired" to minBalanceRequired,
+                        )
+                    },
             ),
         )
 
@@ -36,6 +49,7 @@ internal class PublicTableController(
             manager(variant).joinPublicTable(
                 body?.playerName,
                 body?.clientSeed,
+                body?.bootAmount,
             ),
         )
 

@@ -89,6 +89,9 @@ internal class GameRuntimeConfig {
                     matchmakingCoordinator,
                     env.matchmakingWindowMs,
                     env.matchmakingPvpThreshold,
+                    env.bootPotTiers,
+                    env.lowBalanceCheckEnabled,
+                    env.lowBalancePotPercent,
                 )
             manager.initialize()
             key to manager

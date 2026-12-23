@@ -24,9 +24,9 @@ internal class PublicBotDecisionEngine(
         listOf(
             Ak47BotPolicy(config, randomSource),
             MuflisBotPolicy(config),
-            ClassicBotPolicy(config),
-            FlipperBotPolicy(config),
-            JhanduBotPolicy(config),
+            ClassicBotPolicy(config, randomSource),
+            FlipperBotPolicy(config, randomSource),
+            JhanduBotPolicy(config, randomSource),
         )
 
     private fun activeVariantPolicy(): BotVariantPolicy? =

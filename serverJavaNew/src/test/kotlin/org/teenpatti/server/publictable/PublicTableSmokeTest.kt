@@ -608,4 +608,76 @@ internal class PublicTableSmokeTest {
         val error = assertThrows(AppException::class.java) { manager.joinPublicTable("Alpha", null) }
         assertEquals("client_seed_required", error.code)
     }
+
+    @Test
+    fun publicJoinEnforcesLowBalanceCheckWhenEnabledAndAllowsWhenDisabled() {
+        val tiers =
+            listOf(
+                org.teenpatti.server.config.BootPotTier(5, 500),
+                org.teenpatti.server.config.BootPotTier(100, 10_000),
+            )
+        val config = testGameConfig("classic").apply { initialBalance = 2_000 }
+        val enabledManager =
+            PublicTableManager(
+                config = config,
+                tableRepository = InMemoryTableRepository(),
+                publicSessionRepository = InMemoryPublicSessionRepository(),
+                roundHistoryRepository = InMemoryRoundHistoryRepository(),
+                clockProvider = FixedClock(),
+                idGenerator = IncrementingIdGenerator(),
+                randomSource = FixedRandomSource(),
+                scheduler = ManualScheduler(),
+                realtimeGateway = NoOpPublicTableRealtimeGateway(),
+                playerPresence = NoOpPlayerPresence(),
+                reconnectGraceMs = 15_000L,
+                instanceId = "test-node",
+                bootPotTiers = tiers,
+                lowBalanceCheckEnabled = true,
+                lowBalancePotPercent = 50,
+            )
+
+        // Boot 100 / Max Pot 10,000 requires 50% = 5,000; balance 2,000 is short by 3,000.
+        val lowError =
+            assertThrows(AppException::class.java) {
+                enabledManager.joinPublicTable("Alpha", clientSeed("alpha"), 100)
+            }
+        assertEquals("low_balance_for_table", lowError.code)
+        assertEquals("Your balance is low to play this table. Add 3000 to play.", lowError.message)
+
+        // Boot 5 / Max Pot 500 requires 50% = 250; balance 2,000 joins cleanly with tier config.
+        val joinedLowTier = enabledManager.joinPublicTable("Alpha", clientSeed("alpha"), 5)
+        @Suppress("UNCHECKED_CAST")
+        val lowTierTable = joinedLowTier["table"] as Map<String, Any?>
+        @Suppress("UNCHECKED_CAST")
+        val lowTierConfig = lowTierTable["config"] as Map<String, Any?>
+        assertEquals(5, lowTierConfig["bootAmount"])
+        assertEquals(500, lowTierConfig["maxPotAmount"])
+
+        // When LOW_BALANCE_CHECK_ENABLED=false, joining Boot 100 succeeds with balance 2,000.
+        val disabledManager =
+            PublicTableManager(
+                config = config,
+                tableRepository = InMemoryTableRepository(),
+                publicSessionRepository = InMemoryPublicSessionRepository(),
+                roundHistoryRepository = InMemoryRoundHistoryRepository(),
+                clockProvider = FixedClock(),
+                idGenerator = IncrementingIdGenerator(),
+                randomSource = FixedRandomSource(),
+                scheduler = ManualScheduler(),
+                realtimeGateway = NoOpPublicTableRealtimeGateway(),
+                playerPresence = NoOpPlayerPresence(),
+                reconnectGraceMs = 15_000L,
+                instanceId = "test-node",
+                bootPotTiers = tiers,
+                lowBalanceCheckEnabled = false,
+                lowBalancePotPercent = 50,
+            )
+        val joinedHighTier = disabledManager.joinPublicTable("Alpha", clientSeed("alpha"), 100)
+        @Suppress("UNCHECKED_CAST")
+        val highTierTable = joinedHighTier["table"] as Map<String, Any?>
+        @Suppress("UNCHECKED_CAST")
+        val highTierConfig = highTierTable["config"] as Map<String, Any?>
+        assertEquals(100, highTierConfig["bootAmount"])
+        assertEquals(10_000, highTierConfig["maxPotAmount"])
+    }
 }

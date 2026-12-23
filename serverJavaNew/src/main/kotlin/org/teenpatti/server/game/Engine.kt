@@ -109,7 +109,10 @@ internal object Engine {
     }
 
     @JvmStatic
-    fun canShow(round: RoundState): Boolean = getActiveSeats(round).size == 2
+    fun canShow(round: RoundState): Boolean {
+        val active = getActiveSeats(round)
+        return active.size == 2 && active.all { it.seen }
+    }
 
     @JvmStatic
     fun evaluateSeatHand(seat: SeatState, round: RoundState, config: GameConfig): EvaluatedHand {

@@ -48,6 +48,30 @@ internal class LocalMatchmakingCoordinator : MatchmakingCoordinator {
         return true
     }
 
+    @Synchronized
+    override fun drainMatching(
+        variantId: String,
+        maxCount: Int,
+        predicate: (String) -> Boolean,
+    ): List<String> {
+        if (maxCount <= 0) {
+            return emptyList()
+        }
+        val queue = queues[variantId] ?: return emptyList()
+        val selected = mutableListOf<String>()
+        for (playerId in queue.keys.toList()) {
+            if (selected.size >= maxCount) {
+                break
+            }
+            if (predicate(playerId)) {
+                selected.add(playerId)
+            }
+        }
+        selected.forEach(queue::remove)
+        removeEmptyQueue(variantId)
+        return selected
+    }
+
     private fun removeEmptyQueue(variantId: String) {
         if (queues[variantId]?.isEmpty() == true) {
             queues.remove(variantId)

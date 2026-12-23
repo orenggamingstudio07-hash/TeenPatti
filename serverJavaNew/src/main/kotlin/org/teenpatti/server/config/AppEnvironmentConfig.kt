@@ -24,6 +24,14 @@ internal class AppEnvironmentConfig {
         env.tableId = text(environment, "TABLE_ID", "teen-patti-premium")
         env.bootAmount = number(environment, "BOOT_AMOUNT", 1000)
         env.maxPotAmount = number(environment, "MAX_POT_AMOUNT", 320000)
+        env.bootPotTiers =
+            parseBootPotTiers(
+                text(environment, "BOOT_POT_TIERS", DEFAULT_BOOT_POT_TIERS),
+                env.bootAmount,
+                env.maxPotAmount,
+            )
+        env.lowBalanceCheckEnabled = boolean(environment, "LOW_BALANCE_CHECK_ENABLED", true)
+        env.lowBalancePotPercent = number(environment, "LOW_BALANCE_POT_PERCENT", 50).coerceIn(1, 100)
         env.minStake = number(environment, "MIN_STAKE", 1000)
         env.maxStake = number(environment, "MAX_STAKE", 64000)
         env.maxRoundsBeforeForcedShow = number(environment, "MAX_ROUNDS_BEFORE_FORCED_SHOW", 18)
@@ -81,6 +89,31 @@ internal class AppEnvironmentConfig {
     @Qualifier("appNodeId")
     fun appNodeId(env: AppEnvironment): String = env.appNodeId
 
+    private fun parseBootPotTiers(
+        raw: String,
+        fallbackBoot: Int,
+        fallbackMaxPot: Int,
+    ): List<BootPotTier> {
+        val parsed =
+            raw.split(",")
+                .mapNotNull { entry ->
+                    val parts = entry.trim().split(":")
+                    if (parts.size != 2) {
+                        return@mapNotNull null
+                    }
+                    val boot = parts[0].trim().toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+                    val maxPot = parts[1].trim().toIntOrNull()?.takeIf { it >= boot } ?: return@mapNotNull null
+                    BootPotTier(boot, maxPot)
+                }
+                .distinctBy { it.bootAmount }
+                .sortedBy { it.bootAmount }
+        return if (parsed.isNotEmpty()) {
+            parsed
+        } else {
+            listOf(BootPotTier(maxOf(1, fallbackBoot), maxOf(maxOf(1, fallbackBoot), fallbackMaxPot)))
+        }
+    }
+
     private fun validatePublicTableBotConfig(env: AppEnvironment) {
         check(env.publicTableMaxBots >= 1) { "MAX_PUBLIC_TABLE_BOTS must be at least 1." }
         check(env.publicTableMaxBots < env.playerCount) { "MAX_PUBLIC_TABLE_BOTS must be less than PLAYER_COUNT." }
@@ -137,5 +170,9 @@ internal class AppEnvironmentConfig {
     private fun readText(environment: Environment, name: String): String? {
         val raw = environment.getProperty(name)
         return if (raw.isNullOrBlank()) null else raw
+    }
+
+    private companion object {
+        const val DEFAULT_BOOT_POT_TIERS = "5:500,10:1000,25:2500,50:5000,100:10000"
     }
 }

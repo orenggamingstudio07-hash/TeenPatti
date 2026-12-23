@@ -1,5 +1,10 @@
 package org.teenpatti.server.config
 
+internal data class BootPotTier(
+    val bootAmount: Int,
+    val maxPotAmount: Int,
+)
+
 internal class AppEnvironment {
     var production: Boolean = false
     var port: Int = 0
@@ -14,6 +19,9 @@ internal class AppEnvironment {
     var tableId: String = ""
     var bootAmount: Int = 0
     var maxPotAmount: Int = 0
+    var bootPotTiers: List<BootPotTier> = emptyList()
+    var lowBalanceCheckEnabled: Boolean = true
+    var lowBalancePotPercent: Int = 50
     var minStake: Int = 0
     var maxStake: Int = 0
     var maxRoundsBeforeForcedShow: Int = 0

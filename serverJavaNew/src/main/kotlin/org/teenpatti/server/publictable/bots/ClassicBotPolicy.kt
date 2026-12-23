@@ -1,5 +1,6 @@
 package org.teenpatti.server.publictable.bots
 
+import org.teenpatti.server.common.RandomSource
 import org.teenpatti.server.config.GameConfig
 import org.teenpatti.server.game.RoundState
 import org.teenpatti.server.game.SeatState
@@ -13,10 +14,11 @@ import org.teenpatti.server.publictable.BotDecisionContext
  * - Pair → side show when available; after a win → keep requesting side show;
  *   if denied → chaal next turn, then side show again; heads-up → show
  * - Sequence / Color → chaal only
- * - Pure Sequence / Trail → raise
+ * - Pure Sequence / Trail → mix of chaal and raise
  */
 internal class ClassicBotPolicy(
     private val config: GameConfig,
+    private val randomSource: RandomSource,
 ) : BotVariantPolicy {
     override fun supports(variantId: String): Boolean = variantId.equals("classic", ignoreCase = true)
 
@@ -43,12 +45,18 @@ internal class ClassicBotPolicy(
 
         when (evaluation.category) {
             6, 5 -> {
-                context.chosenAction = BotDecisionSupport.firstLegal(context, "raise", "chaal", "pack")
-                context.rationale =
-                    if (context.chosenAction == "raise") {
-                        "Classic: $label plays a raise."
+                val roll = randomSource.nextDouble()
+                context.chosenAction =
+                    if (roll < 0.55) {
+                        BotDecisionSupport.firstLegal(context, "chaal", "raise", "pack")
                     } else {
-                        "Classic: $label wanted a raise, so the bot used the strongest legal continue."
+                        BotDecisionSupport.firstLegal(context, "raise", "chaal", "pack")
+                    }
+                context.rationale =
+                    when (context.chosenAction) {
+                        "raise" -> "Classic: $label mixes in a raise."
+                        "chaal" -> "Classic: $label plays chaal to keep the betting natural."
+                        else -> "Classic: $label used the strongest legal continue."
                     }
             }
 

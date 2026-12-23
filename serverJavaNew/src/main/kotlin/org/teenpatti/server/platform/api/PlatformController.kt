@@ -51,7 +51,14 @@ internal class PlatformController(
         val manager =
             publicTableManagers[variant]
                 ?: throw AppException.badRequest("unsupported_variant", "Unsupported game variant: $variant")
-        return ApiSupport.ok(manager.joinPlatformPublicTable(session, body.clientSeed, clientIp(request)))
+        return ApiSupport.ok(
+            manager.joinPlatformPublicTable(
+                session,
+                body.clientSeed,
+                clientIp(request),
+                body.bootAmount,
+            ),
+        )
     }
 
     @PostMapping("/private-rooms")
@@ -184,6 +191,7 @@ internal class PlatformSessionRequest(
     override val gameId: Int? = null,
     val clientSeed: String? = null,
     val variant: String? = null,
+    val bootAmount: Int? = null,
     override val gid: Any? = null,
     override val partnerCode: String? = null,
     override val partner_code: String? = null,

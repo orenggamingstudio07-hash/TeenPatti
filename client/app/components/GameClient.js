@@ -8,6 +8,7 @@ import GameplaySoundController from "./GameplaySoundController";
 import HomeIntroSound from "./HomeIntroSound";
 import TableControls, { buildStakeControlState } from "./TableControls";
 import CustomRoomModal from "./CustomRoomModal";
+import { LowBalanceModal, TableStakeModal } from "./BootTierModals";
 import { clearStoredPublicSession, useTeenPattiGame } from "../hooks/useTeenPattiGame";
 import { clearStoredPrivateSession, readStoredPrivateSession, usePrivateRoom } from "../hooks/usePrivateRoom";
 import { fetchPlatformProfile, fetchPublicLobbyConfig } from "../lib/api";
@@ -884,6 +885,7 @@ export default function GameClient({
   view,
   variant = DEFAULT_VARIANT_ID,
   initialRoomCode = "",
+  initialBootAmount = null,
 }) {
   const router = useRouter();
   const [turnNow, setTurnNow] = useState(() => Date.now());
@@ -916,6 +918,17 @@ export default function GameClient({
   });
   const [lobbyInitialBalance, setLobbyInitialBalance] = useState(null);
   const [globalBootAmount, setGlobalBootAmount] = useState(null);
+  const [bootPotTiers, setBootPotTiers] = useState([
+    { bootAmount: 5, maxPotAmount: 500, minBalanceRequired: 250 },
+    { bootAmount: 10, maxPotAmount: 1000, minBalanceRequired: 500 },
+    { bootAmount: 25, maxPotAmount: 2500, minBalanceRequired: 1250 },
+    { bootAmount: 50, maxPotAmount: 5000, minBalanceRequired: 2500 },
+    { bootAmount: 100, maxPotAmount: 10000, minBalanceRequired: 5000 },
+  ]);
+  const [lowBalanceCheckEnabled, setLowBalanceCheckEnabled] = useState(true);
+  const [lowBalancePotPercent, setLowBalancePotPercent] = useState(50);
+  const [stakePickerVariant, setStakePickerVariant] = useState(null);
+  const [lowBalancePopup, setLowBalancePopup] = useState(null);
   const publicDecisionHandledRef = useRef(false);
   const publicDecisionPendingExitRef = useRef(false);
   const platformProfileRequestIdRef = useRef(0);
@@ -937,7 +950,7 @@ export default function GameClient({
   const isPublicMenuView = !isPrivateRoomView && !isPublicTableView;
   const activeMenuItem = isPrivateRoomView ? "custom" : "public";
 
-  const game = useTeenPattiGame(variant, isPublicTableView);
+  const game = useTeenPattiGame(variant, isPublicTableView, initialBootAmount);
   const {
     tableState: publicTableState,
     loading: publicLoading,
@@ -1135,6 +1148,15 @@ export default function GameClient({
         }
         if (typeof config?.bootAmount === "number") {
           setGlobalBootAmount(config.bootAmount);
+        }
+        if (Array.isArray(config?.bootPotTiers) && config.bootPotTiers.length > 0) {
+          setBootPotTiers(config.bootPotTiers);
+        }
+        if (typeof config?.lowBalanceCheckEnabled === "boolean") {
+          setLowBalanceCheckEnabled(config.lowBalanceCheckEnabled);
+        }
+        if (typeof config?.lowBalancePotPercent === "number") {
+          setLowBalancePotPercent(config.lowBalancePotPercent);
         }
       })
       .catch(() => {});
@@ -1779,13 +1801,68 @@ export default function GameClient({
   });
 
   function handleSelectVariant(variantId) {
-    try {
-      clearStoredPublicSession(variantId);
-    } catch {}
-    // Keep the same document so the lobby click unlocks audio for shuffle/deal.
     unlockAudioFromGesture();
-    router.replace(withLaunchQuery(`/public?variant=${encodeURIComponent(variantId)}`));
+    setLowBalancePopup(null);
+    setStakePickerVariant(variantId);
   }
+
+  function handleSelectBootTier(tier) {
+    const targetVariant = stakePickerVariant || variant;
+    const balance = typeof displayedChipBalance === "number" ? displayedChipBalance : null;
+    const minRequired =
+      typeof tier.minBalanceRequired === "number"
+        ? tier.minBalanceRequired
+        : Math.ceil((tier.maxPotAmount * lowBalancePotPercent) / 100);
+
+    if (lowBalanceCheckEnabled && balance !== null && balance < minRequired) {
+      setStakePickerVariant(null);
+      setLowBalancePopup({
+        variantId: targetVariant,
+        bootAmount: tier.bootAmount,
+        maxPotAmount: tier.maxPotAmount,
+        currentBalance: balance,
+        minBalanceRequired: minRequired,
+        shortfall: minRequired - balance,
+      });
+      return;
+    }
+
+    setStakePickerVariant(null);
+    setLowBalancePopup(null);
+    try {
+      clearStoredPublicSession(targetVariant);
+    } catch {}
+    unlockAudioFromGesture();
+    router.replace(
+      withLaunchQuery(
+        `/public?variant=${encodeURIComponent(targetVariant)}&boot=${encodeURIComponent(tier.bootAmount)}`,
+      ),
+    );
+  }
+
+  const serverLowBalanceRejected =
+    screen === "table" && !isPrivateRoomView && publicErrorCode === "low_balance_for_table";
+  const serverLowBalanceTier =
+    bootPotTiers.find((tier) => tier.bootAmount === initialBootAmount) ||
+    bootPotTiers[bootPotTiers.length - 1] ||
+    { bootAmount: initialBootAmount || globalBootAmount || 0, maxPotAmount: 0, minBalanceRequired: 0 };
+  const activeLowBalancePopup = lowBalancePopup || (serverLowBalanceRejected
+    ? {
+        variantId: variant,
+        bootAmount: serverLowBalanceTier.bootAmount,
+        maxPotAmount: serverLowBalanceTier.maxPotAmount,
+        currentBalance: typeof displayedChipBalance === "number" ? displayedChipBalance : 0,
+        minBalanceRequired: serverLowBalanceTier.minBalanceRequired || 0,
+        shortfall: Math.max(
+          0,
+          (serverLowBalanceTier.minBalanceRequired || 0) -
+            (typeof displayedChipBalance === "number" ? displayedChipBalance : 0),
+        ),
+        message: publicError || "",
+      }
+    : null);
+  const stakePickerVariantMeta =
+    VARIANT_OPTIONS.find((item) => item.id === stakePickerVariant) || null;
 
   useEffect(() => {
     document.body.classList.toggle("overscroll-none", isMobileDevice);
@@ -2149,6 +2226,46 @@ export default function GameClient({
         open={isSessionExpired}
         message={resolvedSessionExpiredMessage}
         closeUrl={platformCloseUrl}
+      />
+      <TableStakeModal
+        open={Boolean(stakePickerVariant)}
+        variantLabel={stakePickerVariantMeta?.label || "Classic"}
+        tiers={bootPotTiers}
+        balance={typeof displayedChipBalance === "number" ? displayedChipBalance : null}
+        lowBalanceCheckEnabled={lowBalanceCheckEnabled}
+        lowBalancePotPercent={lowBalancePotPercent}
+        currency={activeCurrency}
+        lang={activeLang}
+        onSelectTier={handleSelectBootTier}
+        onClose={() => setStakePickerVariant(null)}
+      />
+      <LowBalanceModal
+        open={Boolean(activeLowBalancePopup)}
+        bootAmount={activeLowBalancePopup?.bootAmount || 0}
+        maxPotAmount={activeLowBalancePopup?.maxPotAmount || 0}
+        currentBalance={activeLowBalancePopup?.currentBalance || 0}
+        minBalanceRequired={activeLowBalancePopup?.minBalanceRequired || 0}
+        shortfall={activeLowBalancePopup?.shortfall || 0}
+        lowBalancePotPercent={lowBalancePotPercent}
+        currency={activeCurrency}
+        lang={activeLang}
+        message={activeLowBalancePopup?.message || ""}
+        onChooseLowerTable={() => {
+          const targetVariant = activeLowBalancePopup?.variantId || variant;
+          setLowBalancePopup(null);
+          if (serverLowBalanceRejected) {
+            router.replace(withLaunchQuery("/"));
+            return;
+          }
+          setStakePickerVariant(targetVariant);
+        }}
+        onClose={() => {
+          setLowBalancePopup(null);
+          if (serverLowBalanceRejected) {
+            router.replace(withLaunchQuery("/"));
+          }
+        }}
+        onExitToWallet={platformCloseUrl ? () => exitGame(platformCloseUrl) : null}
       />
       <CustomRoomModal
         open={customRoomModalOpen}

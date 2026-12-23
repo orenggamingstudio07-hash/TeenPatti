@@ -221,7 +221,7 @@ export function fetchTable(variant = DEFAULT_VARIANT_ID) {
   return request("/table", {}, variant);
 }
 
-export function joinPublicTable(playerName, clientSeed, variant = DEFAULT_VARIANT_ID) {
+export function joinPublicTable(playerName, clientSeed, variant = DEFAULT_VARIANT_ID, bootAmount) {
   return request(
     "/public/join",
     {
@@ -229,6 +229,7 @@ export function joinPublicTable(playerName, clientSeed, variant = DEFAULT_VARIAN
       body: JSON.stringify({
         playerName,
         clientSeed,
+        ...(typeof bootAmount === "number" && bootAmount > 0 ? { bootAmount } : {}),
       }),
     },
     variant,
@@ -250,7 +251,7 @@ export function fetchPlatformProfile(tokenOrSession, gameId) {
   );
 }
 
-export function createPlatformPublicSession(tokenOrSession, gameId, clientSeed, variant = DEFAULT_VARIANT_ID) {
+export function createPlatformPublicSession(tokenOrSession, gameId, clientSeed, variant = DEFAULT_VARIANT_ID, bootAmount) {
   return request(
     "/platform/session",
     {
@@ -259,6 +260,7 @@ export function createPlatformPublicSession(tokenOrSession, gameId, clientSeed, 
         ...buildPlatformSessionPayload(tokenOrSession, gameId),
         clientSeed,
         variant,
+        ...(typeof bootAmount === "number" && bootAmount > 0 ? { bootAmount } : {}),
       }),
     },
     null,

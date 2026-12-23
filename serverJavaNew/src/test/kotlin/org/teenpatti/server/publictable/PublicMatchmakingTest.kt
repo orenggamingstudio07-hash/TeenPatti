@@ -227,6 +227,43 @@ internal class PublicMatchmakingTest {
         assertEquals(3, roundTwoSeats.count { it.isBot })
     }
 
+    @Test
+    fun readyNextRoundStartsImmediatelyAndReplacesBotWithWaitingLobbyPlayer() {
+        val clock = MutableClock()
+        val fixture = fixture(clock)
+        val firstJoined = fixture.manager.joinPublicTable("Alpha", clientSeed("Alpha"))
+        val alphaId = firstJoined["playerId"] as String
+        val alphaToken = firstJoined["playerToken"] as String
+
+        fixture.scheduler.runLast()
+        val tableId = fixture.sessionRepository.loadSession(alphaId)!!.tableId!!
+        val managed = managedTable(fixture.manager, tableId)
+        managed.service.state.round!!.status = "complete"
+        managed.service.state.round!!.nextRoundDecisionExpiresAt = clock.isoFromMillis(clock.now().toEpochMilli() + 12_000L)
+
+        // Bravo joins while Alpha's table is between rounds.
+        val secondJoined = fixture.manager.joinPublicTable("Bravo", clientSeed("Bravo"))
+        val bravoId = secondJoined["playerId"] as String
+        assertEquals("matchmaking", secondJoined["playerStatus"])
+        assertNull(secondJoined["tableId"])
+
+        // Matchmaking tick holds Bravo instead of spawning a second bot-only table.
+        fixture.scheduler.runLast()
+        assertEquals(1, fixture.tableRepository.state.size)
+        assertTrue(fixture.coordinator.queued.contains(bravoId))
+        assertEquals("matchmaking", fixture.sessionRepository.loadSession(bravoId)!!.status)
+
+        // Alpha confirms Play -> Round 2 starts immediately and Bravo replaces a bot on Table 1.
+        fixture.manager.performAction(alphaId, alphaToken, "ready_next_round", emptyMap())
+        val updatedBravo = fixture.sessionRepository.loadSession(bravoId)!!
+        assertEquals(tableId, updatedBravo.tableId)
+        assertEquals("active_at_table", updatedBravo.status)
+        assertTrue(fixture.coordinator.queued.isEmpty())
+        val roundTwoSeats = managed.service.state.round!!.seats
+        assertEquals(2, roundTwoSeats.count { !it.isBot })
+        assertEquals(3, roundTwoSeats.count { it.isBot })
+    }
+
     private fun fixture(clock: org.teenpatti.server.common.ClockProvider = FixedClock()): MatchmakingFixture {
         val tableRepository = InMemoryTableRepository()
         val sessionRepository = InMemoryPublicSessionRepository()

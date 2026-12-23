@@ -231,7 +231,18 @@ internal class PublicTableManager(
             session = markConnected(session)
             session.nextRoundReady = true
             saveSession(session)
-            notifyTableUpdated(table, "next_round_ready")
+            val round = table.service.state.round
+            val liveSeatedSessions =
+                seating(table).seatedPlayerIds
+                    .mapNotNull(::loadSession)
+                    .filter(::isLivePublicPlayer)
+            val allSeatedReady =
+                liveSeatedSessions.isNotEmpty() && liveSeatedSessions.all { it.nextRoundReady }
+            if (allSeatedReady && round?.dealerTipState?.pending != true) {
+                maybeStartNextRound(table)
+            } else {
+                notifyTableUpdated(table, "next_round_ready")
+            }
             return serializeForPlayer(session.id, playerToken)
         }
         session = reconcileSessionWithCurrentRoundSeat(table, session)
@@ -440,13 +451,19 @@ internal class PublicTableManager(
 
         // Prefer filling open seats on live tables before creating new ones.
         val stillQueued = mutableListOf<PublicPlayerSessionState>()
+        val heldForBetweenRounds = mutableListOf<String>()
         for (session in eligible) {
-            if (!placeMatchmakingSessionOnExistingTable(session)) {
-                stillQueued.add(session)
+            if (placeMatchmakingSessionOnExistingTable(session)) {
+                continue
             }
+            if (hasBetweenRoundsTableWithBotSlot(session)) {
+                heldForBetweenRounds.add(session.id)
+                continue
+            }
+            stillQueued.add(session)
         }
         if (stillQueued.isEmpty()) {
-            return emptyList()
+            return heldForBetweenRounds
         }
 
         val distinctPlayerCount = stillQueued.map(::matchmakingIdentity).distinct().size
@@ -458,7 +475,7 @@ internal class PublicTableManager(
                 "distinctPlayerCount" to distinctPlayerCount,
             )
             stillQueued.forEach { session -> tryAssignMatchmakingTable(listOf(session)) }
-            return emptyList()
+            return heldForBetweenRounds
         }
         val groupSize = config.playerCount
         val groups =
@@ -486,6 +503,7 @@ internal class PublicTableManager(
         }
         val leftovers = stillQueued.filter { !assignedIds.contains(it.id) }
         val requeued = mutableListOf<String>()
+        requeued.addAll(heldForBetweenRounds)
         for (session in leftovers) {
             if (placeMatchmakingSessionOnExistingTable(session)) {
                 continue
@@ -677,6 +695,43 @@ internal class PublicTableManager(
         return null
     }
 
+    private fun hasBetweenRoundsTableWithBotSlot(session: PublicPlayerSessionState): Boolean {
+        val identity = matchmakingIdentity(session)
+        val tier = sessionTier(session)
+        val nowMs = clockProvider.now().toEpochMilli()
+        for (table in tables.values) {
+            if (!table.leaseOwned) {
+                continue
+            }
+            val round = table.service.state.round ?: continue
+            if (round.status != "complete") {
+                continue
+            }
+            if (round.dealerTipState?.pending == true) {
+                continue
+            }
+            val tableConfig = table.service.state.config
+            if (tableConfig.bootAmount != tier.bootAmount || tableConfig.maxPotAmount != tier.maxPotAmount) {
+                continue
+            }
+            if (tableHasMatchmakingIdentity(table, identity)) {
+                continue
+            }
+            val liveHumanCount = seating(table).seatedPlayerIds.count { isLivePublicPlayer(loadSession(it)) }
+            if (liveHumanCount <= 0 || liveHumanCount >= config.playerCount) {
+                continue
+            }
+            val expiresAt =
+                round.nextRoundDecisionExpiresAt?.let {
+                    runCatching { Instant.parse(it).toEpochMilli() }.getOrNull()
+                }
+            if (expiresAt != null && expiresAt - nowMs <= BETWEEN_ROUNDS_HOLD_MAX_MS) {
+                return true
+            }
+        }
+        return false
+    }
+
     private fun tableHasMatchmakingIdentity(table: ManagedPublicTable, identity: String): Boolean {
         val seating = seating(table)
         for (playerId in seating.seatedPlayerIds + seating.waitingPlayerIds) {
@@ -796,10 +851,47 @@ internal class PublicTableManager(
         }
         val participants = buildParticipants(table, nextSeatedPlayerIds)
         val roundId = idGenerator.newId()
-        val debitedSessions = debitBootsIfNeeded(table, participants, roundId)
+        val debitedSessions = mutableListOf<PublicPlayerSessionState>()
+        val failedLobbyIds = linkedSetOf<String>()
+        val tableBootAmount = tableBootAmount(table)
+        for (participant in participants) {
+            if (participant.isBot) {
+                continue
+            }
+            val session = loadSession(participant.id) ?: continue
+            try {
+                platformWalletService?.debit(
+                    platformRef(session),
+                    roundId,
+                    "tp:$roundId:${session.id}:boot",
+                    tableBootAmount,
+                    TeenPattiWalletStatement.description(tableBootAmount, "debited", "boot", roundId, table.tableId),
+                )
+                debitedSessions.add(session)
+            } catch (error: Exception) {
+                if (lobbyPromoted.contains(participant.id)) {
+                    GameEventLog.error(
+                        "matchmaking_boot_debit_failed",
+                        error,
+                        "variantId" to config.variant.id,
+                        "lobbyId" to table.tableId,
+                        "playerId" to participant.id,
+                    )
+                    failedLobbyIds.add(participant.id)
+                    failMatchmakingSession(session, error)
+                } else {
+                    refundDebitedBoots(table, debitedSessions, roundId)
+                    throw error
+                }
+            }
+        }
+        val finalPromoted = allPromoted.filterNot { failedLobbyIds.contains(it) }
+        val finalSeatedPlayerIds = retained + finalPromoted
+        val finalParticipants =
+            if (failedLobbyIds.isEmpty()) participants else buildParticipants(table, finalSeatedPlayerIds)
         try {
             retained.forEach { activatePublicSession(it, table.tableId) }
-            allPromoted.forEach { activatePublicSession(it, table.tableId) }
+            finalPromoted.forEach { activatePublicSession(it, table.tableId) }
             remainingWaiting.forEach { playerId ->
                 val session = loadSession(playerId)
                 if (session != null) {
@@ -810,15 +902,15 @@ internal class PublicTableManager(
                 }
             }
             seating.seatedPlayerIds = mutableListOf<String>().apply {
-                addAll(nextSeatedPlayerIds)
+                addAll(finalSeatedPlayerIds)
             }
             seating.waitingPlayerIds = remainingWaiting
-            val allPromotedCount = allPromoted.size
+            val allPromotedCount = finalPromoted.size
             seating.lastPromotionMessage =
                 if (allPromotedCount == 0) {
                     null
                 } else if (allPromotedCount == 1) {
-                    val newPlayerId = allPromoted.first()
+                    val newPlayerId = finalPromoted.first()
                     "${loadSession(newPlayerId)!!.displayName} joins this round."
                 } else {
                     "$allPromotedCount new players joined this round."
@@ -826,7 +918,7 @@ internal class PublicTableManager(
             seating.joinWaitStartedAt = null
             seating.joinWaitEndsAt = null
             table.service.state.expiresAt = null
-            table.service.startRound(participants, roundId)
+            table.service.startRound(finalParticipants, roundId)
         } catch (error: Exception) {
             refundDebitedBoots(table, debitedSessions, roundId)
             throw error
@@ -1584,6 +1676,7 @@ internal class PublicTableManager(
     private companion object {
         const val PUBLIC_TABLE_LEASE_DURATION_MS = 30_000L
         const val PUBLIC_TABLE_JOIN_WAIT_MS = 5_000L
+        const val BETWEEN_ROUNDS_HOLD_MAX_MS = 15_000L
         const val MATCHMAKING_HEARTBEAT_GRACE_MS = 4_000L
         const val PUBLIC_SESSION_TTL_MS = 604_800_000L
         const val PUBLIC_TABLE_TTL_MS = 604_800_000L

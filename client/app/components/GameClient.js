@@ -1753,19 +1753,32 @@ export default function GameClient({
       return undefined;
     }
 
-    if (nextRoundState?.viewerAccepted) {
+    const viewerStatus = publicTableState?.viewerPlayerStatus || publicTableState?.playerStatus;
+    const isRemovedToSpectator =
+      viewerStatus === "left" || viewerStatus === "waiting_for_next_round";
+    const viewerPlayerId = publicTableState?.playerId || publicTableState?.viewerPlayerId || null;
+    const viewerMissingFromActiveRound =
+      Boolean(round?.id) &&
+      round?.status !== "complete" &&
+      Array.isArray(round?.seats) &&
+      round.seats.length > 0 &&
+      !userSeat &&
+      (!viewerPlayerId || !round.seats.some((seat) => seat?.id === viewerPlayerId));
+
+    if (nextRoundState?.viewerAccepted && !isRemovedToSpectator && !viewerMissingFromActiveRound) {
       publicDecisionHandledRef.current = false;
       publicDecisionPendingExitRef.current = false;
       return undefined;
     }
 
-    if (round?.status === "complete" && publicTableState?.playerStatus !== "waiting_for_next_round") {
+    if (round?.status === "complete" && viewerStatus !== "waiting_for_next_round") {
       publicDecisionPendingExitRef.current = true;
     }
 
     const shouldExitForExpiredDecision =
-      publicDecisionPendingExitRef.current &&
-      (nextRoundDecision.expired || publicTableState?.playerStatus === "waiting_for_next_round");
+      isRemovedToSpectator ||
+      viewerMissingFromActiveRound ||
+      (publicDecisionPendingExitRef.current && nextRoundDecision.expired);
 
     if (!shouldExitForExpiredDecision) {
       publicDecisionHandledRef.current = false;
@@ -1778,20 +1791,27 @@ export default function GameClient({
 
     publicDecisionHandledRef.current = true;
     const timer = window.setTimeout(() => {
-      void handleExitTable();
+      setLeaveConfirmOpen(false);
+      void handleExitMatchmaking();
     }, 0);
 
     return () => {
       window.clearTimeout(timer);
     };
   }, [
-    handleExitTable,
+    handleExitMatchmaking,
     isPrivateRoomView,
     nextRoundDecision.expired,
     nextRoundState?.viewerAccepted,
+    publicTableState?.playerId,
     publicTableState?.playerStatus,
+    publicTableState?.viewerPlayerId,
+    publicTableState?.viewerPlayerStatus,
+    round?.id,
+    round?.seats,
     round?.status,
     screen,
+    userSeat,
   ]);
 
   const activeLoading = isPrivateRoomView ? privateLoading : publicLoading;

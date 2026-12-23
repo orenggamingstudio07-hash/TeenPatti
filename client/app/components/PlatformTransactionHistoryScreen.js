@@ -13,6 +13,7 @@ import {
   resolveFormattingLocale,
   withLaunchQuery,
 } from "../lib/platformLaunch";
+import PlayingCard from "./PlayingCard";
 
 const TABS = [
   {
@@ -133,6 +134,9 @@ function formatBetActionLabel(actionType) {
 function RoundHistoryCard({ item, currency = "INR", lang = "en" }) {
   const playerWon = item.outcome === "win";
   const bets = Array.isArray(item.bets) ? item.bets : [];
+  const playerCards = Array.isArray(item.playerCards)
+    ? item.playerCards.filter((card) => card && card.suit && card.rank)
+    : [];
   const totalBetAmount = typeof item.totalBetAmount === "number" ? item.totalBetAmount : (item.yourContribution || 0);
 
   return (
@@ -158,6 +162,35 @@ function RoundHistoryCard({ item, currency = "INR", lang = "en" }) {
       <p className="mt-3 text-[0.8rem] leading-[1.45] text-white/70">
         {item.reason || "Completed round"}
       </p>
+
+      <div className="mt-3 rounded-[16px] border border-[#e8b53c]/20 bg-[rgba(18,3,6,0.45)] p-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[9px] font-black uppercase tracking-[0.14em] text-[#ffe6a0]/70">
+            Your Cards
+          </span>
+          {item.playerHandLabel ? (
+            <span className="rounded-full border border-[#e8b53c]/30 bg-[rgba(90,16,24,0.55)] px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.12em] text-[#ffe6a0]">
+              {item.playerHandLabel}
+            </span>
+          ) : null}
+        </div>
+        {playerCards.length ? (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            {playerCards.map((card, index) => (
+              <PlayingCard
+                key={card.id || `${item.roundId}-card-${index}`}
+                card={card}
+                revealed
+                compact
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 text-[11px] font-medium text-white/50">
+            Cards unavailable for this round.
+          </p>
+        )}
+      </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Metric label="Round ID" value={item.roundId || "—"} />

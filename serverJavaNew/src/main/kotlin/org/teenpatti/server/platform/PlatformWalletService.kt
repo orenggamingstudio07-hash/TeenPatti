@@ -53,13 +53,24 @@ internal class PlatformWalletService @Autowired constructor(
         var timestamp: String? = null
     }
 
+    internal class RoundHistoryCardItem {
+        var id: String = ""
+        var suit: String? = null
+        var rank: String? = null
+        var value: Int? = null
+        var cardAccent: String? = null
+    }
+
     internal class PlatformRoundHistoryItem {
         var roundId: String = ""
+        var variantId: String = ""
         var outcome: String = ""
         var resultAmount: Int = 0
         var yourContribution: Int = 0
         var totalBetAmount: Int = 0
         var bets: List<RoundBetBreakdownItem> = emptyList()
+        var playerCards: List<RoundHistoryCardItem> = emptyList()
+        var playerHandLabel: String? = null
         var payout: Int = 0
         var dealerTip: Int = 0
         var potAmount: Int = 0
@@ -876,13 +887,44 @@ internal class PlatformWalletService @Autowired constructor(
             }
         val betsSum = betBreakdown.sumOf { it.amount }
         val totalBetAmount = if (betsSum > 0) maxOf(betsSum, participant.totalContributed) else participant.totalContributed
+        val historyCards = mutableListOf<RoundHistoryCardItem>()
+        participant.cards
+            .filter { !it.suit.isNullOrBlank() && !it.rank.isNullOrBlank() }
+            .forEach { card ->
+                historyCards.add(
+                    RoundHistoryCardItem().also {
+                        it.id = card.id
+                        it.suit = card.suit
+                        it.rank = card.rank
+                        it.value = card.value
+                    },
+                )
+            }
+        if (variantId.equals("flipper", ignoreCase = true)) {
+            participant.reserveCards
+                .firstOrNull { !it.suit.isNullOrBlank() && !it.rank.isNullOrBlank() }
+                ?.let { flipperCard ->
+                    historyCards.add(
+                        RoundHistoryCardItem().also {
+                            it.id = flipperCard.id
+                            it.suit = flipperCard.suit
+                            it.rank = flipperCard.rank
+                            it.value = flipperCard.value
+                            it.cardAccent = "flipper"
+                        },
+                    )
+                }
+        }
         return PlatformRoundHistoryItem().also { item ->
             item.roundId = id
+            item.variantId = variantId
             item.outcome = if (playerWon) "win" else "loss"
             item.resultAmount = if (playerWon) payout else participant.totalContributed
             item.yourContribution = participant.totalContributed
             item.totalBetAmount = totalBetAmount
             item.bets = betBreakdown
+            item.playerCards = historyCards
+            item.playerHandLabel = participant.handLabel
             item.payout = if (playerWon) payout else 0
             item.dealerTip = if (playerWon) dealerTip else 0
             item.potAmount = potAmount

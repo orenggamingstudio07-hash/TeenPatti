@@ -21,6 +21,7 @@ import org.teenpatti.server.common.ScheduledTask
 import org.teenpatti.server.common.Scheduler
 import org.teenpatti.server.config.AppEnvironment
 import org.teenpatti.server.game.ActionLogEntry
+import org.teenpatti.server.game.Card
 import org.teenpatti.server.game.NoOpPlayerPresence
 import org.teenpatti.server.game.NoOpPublicTableRealtimeGateway
 import org.teenpatti.server.game.RoundHistoryEntry
@@ -551,7 +552,17 @@ internal class PlatformIntegrationSmokeTest {
             roundRepository.appendRound(roundHistoryEntry("round-1", "player-platform-user", false, 1200, 0, 0))
             roundRepository.appendRound(
                 roundHistoryEntry("round-2", "player-platform-user", true, 1600, 4000, 300).also { entry ->
+                    entry.variantId = "flipper"
                     entry.bootContributionTotal = 200
+                    entry.participants.first().cards =
+                        mutableListOf(
+                            Card("c1", "spades", "A", 14, false),
+                            Card("c2", "hearts", "A", 14, false),
+                            Card("c3", "clubs", "K", 13, false),
+                        )
+                    entry.participants.first().reserveCards =
+                        mutableListOf(Card("c4", "diamonds", "9", 9, false))
+                    entry.participants.first().handLabel = "Trail"
                     entry.actionLog.add(ActionLogEntry().also { it.playerId = "system"; it.actionType = "boot"; it.amount = 100; it.timestamp = "2026-01-04T00:00:00Z" })
                     entry.actionLog.add(ActionLogEntry().also { it.playerId = "player-platform-user"; it.actionType = "blind"; it.amount = 200; it.timestamp = "2026-01-04T00:00:05Z" })
                     entry.actionLog.add(ActionLogEntry().also { it.playerId = "opponent-1"; it.actionType = "chaal"; it.amount = 400; it.timestamp = "2026-01-04T00:00:10Z" })
@@ -590,8 +601,13 @@ internal class PlatformIntegrationSmokeTest {
             assertEquals(1600, rounds.items[0].totalBetAmount)
             assertEquals(listOf("boot", "blind", "chaal", "raise"), rounds.items[0].bets.map { it.actionType })
             assertEquals(listOf(100, 200, 400, 900), rounds.items[0].bets.map { it.amount })
+            assertEquals("flipper", rounds.items[0].variantId)
+            assertEquals("Trail", rounds.items[0].playerHandLabel)
+            assertEquals(listOf("A", "A", "K", "9"), rounds.items[0].playerCards.map { it.rank })
+            assertEquals(listOf(null, null, null, "flipper"), rounds.items[0].playerCards.map { it.cardAccent })
             assertEquals(1200, rounds.items[1].totalBetAmount)
             assertEquals(emptyList<String>(), rounds.items[1].bets.map { it.actionType })
+            assertEquals(emptyList<String>(), rounds.items[1].playerCards.map { it.id })
         }
     }
 

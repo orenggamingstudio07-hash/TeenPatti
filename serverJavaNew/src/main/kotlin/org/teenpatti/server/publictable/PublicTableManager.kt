@@ -1680,6 +1680,7 @@ internal class PublicTableManager(
         next.botMaxSimulations = config.botMaxSimulations
         next.botMaxDecisionTimeMs = config.botMaxDecisionTimeMs
         next.botHeadsUpSeeAfterBlindTurns = config.botHeadsUpSeeAfterBlindTurns
+        next.actionHandsEnabled = config.actionHandsEnabled
         next.autoplay = config.autoplay
         next.botActionDelayMs = config.botActionDelayMs
         next.variant = config.variant

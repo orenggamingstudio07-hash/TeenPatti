@@ -222,6 +222,7 @@ internal class GameRuntimeConfig {
         config.botMaxSimulations = 1500
         config.botMaxDecisionTimeMs = 40
         config.botHeadsUpSeeAfterBlindTurns = 1
+        config.actionHandsEnabled = env.actionHandsEnabled
         config.autoplay = autoplay
         config.botActionDelayMs = botDelay
         config.variant = variant

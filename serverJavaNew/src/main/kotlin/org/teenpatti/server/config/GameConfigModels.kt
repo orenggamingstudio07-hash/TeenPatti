@@ -50,6 +50,7 @@ internal class GameConfig {
     var botMaxSimulations: Int = 0
     var botMaxDecisionTimeMs: Int = 0
     var botHeadsUpSeeAfterBlindTurns: Int = 0
+    var actionHandsEnabled: Boolean = false
     lateinit var autoplay: AutoplayConfig
     lateinit var botActionDelayMs: BotActionDelayConfig
     lateinit var variant: VariantConfig

@@ -77,6 +77,7 @@ internal class ConfigSmokeTest {
                 it.setProperty("BOOT_POT_TIERS", "5:500,10:1000,25:2500,50:5000,100:10000")
                 it.setProperty("LOW_BALANCE_CHECK_ENABLED", "false")
                 it.setProperty("LOW_BALANCE_POT_PERCENT", "50")
+                it.setProperty("ACTION_HANDS_ENABLED", "true")
             }
 
         val result = appConfig.appEnvironment(environment)
@@ -85,6 +86,7 @@ internal class ConfigSmokeTest {
         assertEquals(listOf(500, 1000, 2500, 5000, 10000), result.bootPotTiers.map { it.maxPotAmount })
         assertEquals(false, result.lowBalanceCheckEnabled)
         assertEquals(50, result.lowBalancePotPercent)
+        assertEquals(true, result.actionHandsEnabled)
     }
 
     private fun completePlatformEnv(): MockEnvironment =

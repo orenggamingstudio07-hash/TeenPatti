@@ -910,6 +910,7 @@ internal class PrivateRoom(
         config.botMaxSimulations = selectedConfig.botMaxSimulations
         config.botMaxDecisionTimeMs = selectedConfig.botMaxDecisionTimeMs
         config.botHeadsUpSeeAfterBlindTurns = selectedConfig.botHeadsUpSeeAfterBlindTurns
+        config.actionHandsEnabled = selectedConfig.actionHandsEnabled
         config.autoplay = selectedConfig.autoplay
         config.botActionDelayMs = selectedConfig.botActionDelayMs
         val variant = VariantConfig()
@@ -1343,6 +1344,7 @@ internal class PrivateRoomManager(
         config.botMaxSimulations = selectedConfig.botMaxSimulations
         config.botMaxDecisionTimeMs = selectedConfig.botMaxDecisionTimeMs
         config.botHeadsUpSeeAfterBlindTurns = selectedConfig.botHeadsUpSeeAfterBlindTurns
+        config.actionHandsEnabled = selectedConfig.actionHandsEnabled
         config.autoplay = selectedConfig.autoplay
         config.botActionDelayMs = selectedConfig.botActionDelayMs
         config.variant = selectedConfig.variant

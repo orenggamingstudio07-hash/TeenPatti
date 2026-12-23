@@ -2194,4 +2194,43 @@ internal class GameSmokeTest {
         assertEquals("complete", round.status)
         assertEquals(true, round.result?.potLimitReached)
     }
+
+    @Test
+    fun actionHandsModeDealsStrongUniqueHandsToAllSeatsEqually() {
+        val participants =
+            listOf(
+                participant("player-1", "Alpha"),
+                botParticipant("bot-1", "BotOne", "raj"),
+                botParticipant("bot-2", "BotTwo", "maya"),
+                botParticipant("bot-3", "BotThree", "ace"),
+                botParticipant("bot-4", "BotFour", "captain"),
+            )
+        val config = testGameConfig("classic").apply { actionHandsEnabled = true }
+        val service = roundService(config = config)
+
+        repeat(10) { idx ->
+            service.startRound(participants, "action-round-$idx")
+            val round = service.state.round!!
+            assertEquals("HMAC_SHA256_ACTION_DECK", round.provablyFair?.algorithm)
+            val allCardIds = round.seats.flatMap { seat -> seat.cards.map { it.id } }
+            assertEquals(15, allCardIds.size)
+            assertEquals(15, allCardIds.toSet().size)
+            round.seats.forEach { seat ->
+                val eval = Engine.evaluateSeatHand(seat, round, config)
+                assertTrue(eval.category >= 2, "Expected Pair or better for ${seat.id}, got ${eval.label}")
+            }
+            round.status = "complete"
+        }
+
+        val muflisConfig = testGameConfig("muflis").apply { actionHandsEnabled = true }
+        val muflisService = roundService(config = muflisConfig)
+        muflisService.startRound(participants, "action-muflis-0")
+        val muflisRound = muflisService.state.round!!
+        val muflisIds = muflisRound.seats.flatMap { seat -> seat.cards.map { it.id } }
+        assertEquals(15, muflisIds.toSet().size)
+        muflisRound.seats.forEach { seat ->
+            val eval = Engine.evaluateSeatHand(seat, muflisRound, muflisConfig)
+            assertEquals("High Card", eval.label, "Expected competitive High Card for Muflis seat ${seat.id}")
+        }
+    }
 }

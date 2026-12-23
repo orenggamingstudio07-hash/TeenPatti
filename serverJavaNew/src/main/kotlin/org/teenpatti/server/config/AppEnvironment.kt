@@ -22,6 +22,7 @@ internal class AppEnvironment {
     var bootPotTiers: List<BootPotTier> = emptyList()
     var lowBalanceCheckEnabled: Boolean = true
     var lowBalancePotPercent: Int = 50
+    var actionHandsEnabled: Boolean = false
     var minStake: Int = 0
     var maxStake: Int = 0
     var maxRoundsBeforeForcedShow: Int = 0

@@ -70,9 +70,6 @@ internal class PublicBotDecisionEngine(
     }
 
     private fun enforceHeadsUpNoPackShowRule(context: BotDecisionContext, seatSeen: Boolean) {
-        if (activeVariantPolicy()?.overridesHeadsUpRule() == true) {
-            return
-        }
         if (context.activePlayerCount != 2) {
             return
         }
@@ -117,11 +114,6 @@ internal class PublicBotDecisionEngine(
         context.winProbability = result.winProbability
         context.sideShowWinProbability = result.winProbability
         context.simulationTimedOut = result.timedOut
-
-        val activePolicy = activeVariantPolicy()
-        if (activePolicy?.decideSideShowResponse(round, seat, context, result.winProbability) == true) {
-            return context
-        }
 
         val acceptScore = result.winProbability - 0.62
         val denyScore = 0.62 - result.winProbability

@@ -21,17 +21,6 @@ internal interface BotVariantPolicy {
         actorIndex: Int,
     ): Boolean = false
 
-    /** Return true if this policy handles heads-up decisions dynamically instead of using the global show-only override. */
-    fun overridesHeadsUpRule(): Boolean = false
-
-    /** Optional dynamic side-show response handler; return null to use default engine logic. */
-    fun decideSideShowResponse(
-        round: RoundState,
-        seat: SeatState,
-        context: BotDecisionContext,
-        winProbability: Double,
-    ): Boolean = false
-
     /** Used when side-show simulation times out; null falls back to generic rules. */
     fun sideShowTimeoutAction(evaluation: EvaluatedHand): String? = null
 }

@@ -56,11 +56,29 @@ internal class PublicBotDecisionEngine(
 
         if (!seat.seen) {
             chooseUnseenTurn(round, seat, context)
+            enforceHeadsUpNoPackShowRule(context)
             return context
         }
 
         chooseSeenTurn(round, seat, actorIndex, context)
+        enforceHeadsUpNoPackShowRule(context)
         return context
+    }
+
+    private fun enforceHeadsUpNoPackShowRule(context: BotDecisionContext) {
+        if (context.activePlayerCount != 2) {
+            return
+        }
+        if (context.legalActions.contains("show")) {
+            context.chosenAction = "show"
+            context.rationale = "Heads-up: bot never packs and calls show."
+        } else if (context.chosenAction == "pack") {
+            val fallback = listOf("chaal", "blind", "see", "raise").firstOrNull { context.legalActions.contains(it) }
+            if (fallback != null) {
+                context.chosenAction = fallback
+                context.rationale = "Heads-up: bot never packs; continuing with '$fallback' until show is legal."
+            }
+        }
     }
 
     fun decideSideShowResponse(round: RoundState, seat: SeatState): BotDecisionContext {

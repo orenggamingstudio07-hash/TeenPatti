@@ -146,13 +146,26 @@ internal class ClassicBotPolicy(
         context.winProbability = effectiveStrength
         val utilities = linkedMapOf<String, Double>()
 
+        val highRank = (evaluation.ranks.firstOrNull() ?: 8).coerceIn(2, 14)
+        val secondRank = (evaluation.ranks.getOrNull(1) ?: 7).coerceIn(2, 14)
+        val kickerFrac = ((secondRank - 2) / 12.0).coerceIn(0.0, 1.0)
+        // Real Teen Patti players strongly respect Ace-high hands (especially A-Q/A-K) and avoid
+        // trivially tossing them on calm or single-raise pots, while still folding under heavy pressure.
+        val aceHighHold =
+            if (evaluation.category == 1 && highRank == 14) {
+                (0.45 + kickerFrac * 0.55) * (1.0 - opponentDanger * 0.65)
+            } else {
+                0.0
+            }
+
         if (legal.contains("pack")) {
             val packUtility =
                 1.45 -
                     (effectiveStrength * 4.2) +
                     (opponentDanger * 1.45) +
                     (situation.stackPressure * 1.2) -
-                    (situation.potRatio * 0.55) +
+                    (situation.potRatio * 0.55) -
+                    aceHighHold +
                     (if (situation.headsUp) -0.35 else 0.15) +
                     centeredNoise(0.32)
             utilities["pack"] = packUtility
@@ -244,10 +257,17 @@ internal class ClassicBotPolicy(
         return when (evaluation.category) {
             6 -> 0.90 + (rankFrac * 0.10) // Trail
             5 -> 0.80 + (rankFrac * 0.10) // Pure Sequence
-            4 -> 0.67 + (rankFrac * 0.11) // Sequence
-            3 -> 0.56 + (rankFrac * 0.10) + (kickerFrac * 0.02) // Color
-            2 -> 0.34 + (rankFrac * 0.18) + (kickerFrac * 0.04) // Pair
-            else -> 0.05 + (rankFrac * 0.20) + (kickerFrac * 0.06) // High Card
+            4 -> 0.68 + (rankFrac * 0.11) // Sequence
+            3 -> 0.58 + (rankFrac * 0.09) + (kickerFrac * 0.02) // Color
+            2 -> 0.38 + (rankFrac * 0.17) + (kickerFrac * 0.03) // Pair
+            else -> {
+                val base = 0.05 + (rankFrac * 0.20) + (kickerFrac * 0.06)
+                if (highRank == 14) {
+                    (base + 0.02 + (kickerFrac * 0.04)).coerceAtMost(0.36)
+                } else {
+                    base
+                }
+            } // High Card
         }.coerceIn(0.0, 1.0)
     }
 

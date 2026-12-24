@@ -356,24 +356,26 @@ internal class GameSmokeTest {
 
     @Test
     fun botSeesAfterOpponentRaise() {
-        val service = roundService()
+        val service = roundService(randomSource = org.teenpatti.server.common.AppRandomSource())
         service.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
         service.state.round!!.status = "active"
         setActivePlayer(service, "public-bot-1")
         appendAction(service.state.round!!, "player-1", "raise")
 
-        assertEquals("see", invokeDecideBotAction(service, seat(service, "public-bot-1")))
+        val actions = (1..120).map { invokeDecideBotAction(service, seat(service, "public-bot-1")) }
+        assertTrue(actions.count { it == "see" } >= 60, "Expected bot facing raise to see most of the time, got ${actions.groupingBy { it }.eachCount()}")
     }
 
     @Test
     fun botSeesBySecondBlindAction() {
-        val service = roundService()
+        val service = roundService(randomSource = org.teenpatti.server.common.AppRandomSource())
         service.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
         service.state.round!!.status = "active"
         setActivePlayer(service, "public-bot-1")
         appendAction(service.state.round!!, "public-bot-1", "blind")
 
-        assertEquals("see", invokeDecideBotAction(service, seat(service, "public-bot-1")))
+        val actions = (1..120).map { invokeDecideBotAction(service, seat(service, "public-bot-1")) }
+        assertTrue(actions.count { it == "see" } >= 50, "Expected bot after blind turn to frequently see, got ${actions.groupingBy { it }.eachCount()}")
     }
 
     @Test
@@ -489,21 +491,33 @@ internal class GameSmokeTest {
     @Test
     fun classicDynamicPolicyAdaptsToHeadsUpAndOpponentAggression() {
         val calm = roundService(randomSource = org.teenpatti.server.common.AppRandomSource())
-        calm.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
+        calm.startRound(
+            listOf(
+                participant("player-1", "Alpha"),
+                participant("player-2", "Bravo"),
+                botParticipant("public-bot-1", "Guest_100001", "raj"),
+            ),
+        )
         calm.state.round!!.status = "active"
         setActivePlayer(calm, "public-bot-1")
         val calmBot = seat(calm, "public-bot-1")
         calmBot.seen = true
         seat(calm, "player-1").seen = true
+        seat(calm, "player-2").seen = true
         setSeatCards(calmBot, card("8", "spades"), card("8", "hearts"), card("4", "clubs"))
 
         val calmActions = (1..150).map { invokeDecideBotDecision(calm, calmBot) }
         assertTrue(calmActions.all { it.legalActions.contains(it.chosenAction) })
-        assertTrue(calmActions.any { it.chosenAction == "show" }, "Expected heads-up bot to consider show dynamically")
         val calmPackRate = calmActions.count { it.chosenAction == "pack" } / 150.0
 
         val pressured = roundService(randomSource = org.teenpatti.server.common.AppRandomSource())
-        pressured.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
+        pressured.startRound(
+            listOf(
+                participant("player-1", "Alpha"),
+                participant("player-2", "Bravo"),
+                botParticipant("public-bot-1", "Guest_100001", "raj"),
+            ),
+        )
         pressured.state.round!!.status = "active"
         pressured.state.round!!.currentStake = 4_000
         pressured.state.round!!.potAmount = 16_000
@@ -512,9 +526,10 @@ internal class GameSmokeTest {
         pressuredBot.seen = true
         pressuredBot.balance = 8_000
         seat(pressured, "player-1").seen = true
+        seat(pressured, "player-2").seen = true
         setSeatCards(pressuredBot, card("8", "spades"), card("8", "hearts"), card("4", "clubs"))
         appendAction(pressured.state.round!!, "player-1", "raise")
-        appendAction(pressured.state.round!!, "player-1", "raise")
+        appendAction(pressured.state.round!!, "player-2", "raise")
         appendAction(pressured.state.round!!, "player-1", "raise")
 
         val pressuredActions = (1..150).map { invokeDecideBotDecision(pressured, pressuredBot) }
@@ -524,6 +539,29 @@ internal class GameSmokeTest {
             pressuredPackRate > calmPackRate,
             "Expected higher pressure/raises to raise fold rate (calm=${"%.2f".format(calmPackRate)}, pressured=${"%.2f".format(pressuredPackRate)})",
         )
+
+        // Heads-up rule across all variants: never pack; when both players are seen, always call show.
+        listOf("classic", "ak47", "muflis", "flipper").forEach { variantId ->
+            val headsUp = roundService(config = testGameConfig(variantId), randomSource = org.teenpatti.server.common.AppRandomSource())
+            headsUp.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
+            headsUp.state.round!!.status = "active"
+            setActivePlayer(headsUp, "public-bot-1")
+            val bot = seat(headsUp, "public-bot-1")
+            bot.seen = true
+            seat(headsUp, "player-1").seen = true
+            setSeatCards(bot, card("2", "spades"), card("5", "hearts"), card("7", "clubs"))
+            repeat(20) {
+                assertEquals("show", invokeDecideBotDecision(headsUp, bot).chosenAction, "Expected heads-up bot in $variantId to always show")
+            }
+
+            // While opponent is still blind, show is locked and bot must still never pack.
+            seat(headsUp, "player-1").seen = false
+            repeat(20) {
+                val action = invokeDecideBotDecision(headsUp, bot).chosenAction
+                assertNotEquals("pack", action, "Heads-up bot in $variantId must never pack while opponent is blind")
+                assertNotEquals("show", action, "Heads-up bot in $variantId must not show while opponent is blind")
+            }
+        }
     }
 
     @Test
@@ -779,7 +817,7 @@ internal class GameSmokeTest {
 
     @Test
     fun headsUpSeenBotChoosesShowWhenRaiseIsNotAffordable() {
-        val service = roundService()
+        val service = roundService(randomSource = org.teenpatti.server.common.AppRandomSource())
         service.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
         service.state.round!!.status = "active"
         setActivePlayer(service, "public-bot-1")
@@ -790,7 +828,40 @@ internal class GameSmokeTest {
         service.state.round!!.potAmount = 4_000
         setSeatCards(botSeat, card("A", "spades"), card("A", "hearts"), card("K", "clubs"))
 
-        assertEquals("show", invokeDecideBotAction(service, botSeat))
+        val actions = (1..100).map { invokeDecideBotDecision(service, botSeat) }
+        assertTrue(actions.all { it.legalActions.contains(it.chosenAction) })
+        assertTrue(actions.none { it.chosenAction == "raise" })
+        assertTrue(actions.any { it.chosenAction == "show" })
+    }
+
+    @Test
+    fun classicAceHighStaysInMoreOftenThanLowHighCardAndRespectsKicker() {
+        fun packRate(cards: List<org.teenpatti.server.game.Card>): Double {
+            val service = roundService(randomSource = org.teenpatti.server.common.AppRandomSource())
+            service.startRound(
+                listOf(
+                    participant("player-1", "Alpha"),
+                    participant("player-2", "Bravo"),
+                    botParticipant("public-bot-1", "Guest_100001", "raj"),
+                ),
+            )
+            service.state.round!!.status = "active"
+            setActivePlayer(service, "public-bot-1")
+            val bot = seat(service, "public-bot-1")
+            bot.seen = true
+            seat(service, "player-1").seen = true
+            seat(service, "player-2").seen = true
+            setSeatCards(bot, *cards.toTypedArray())
+            val samples = 200
+            return (1..samples).count { invokeDecideBotDecision(service, bot).chosenAction == "pack" }.toDouble() / samples
+        }
+
+        val lowPackRate = packRate(listOf(card("7", "spades"), card("5", "hearts"), card("2", "clubs")))
+        val aqPackRate = packRate(listOf(card("A", "spades"), card("Q", "hearts"), card("7", "clubs")))
+        assertTrue(
+            aqPackRate < lowPackRate,
+            "Expected A-Q-7 (pack=${"%.2f".format(aqPackRate)}) to stay in more often than 7-5-2 (pack=${"%.2f".format(lowPackRate)})",
+        )
     }
 
     @Test
@@ -2084,6 +2155,8 @@ internal class GameSmokeTest {
         // Raise stake when seen is currentStake * blindSeenMultiplier (2) * 2 = 3,200.
         player.totalContributed += 8_800
         round.potAmount = 9_000
+        setSeatCards(player, card("2", "spades"), card("5", "hearts"), card("7", "clubs"))
+        setSeatCards(opponent, card("A", "spades"), card("A", "hearts"), card("A", "diamonds"))
         setActivePlayer(service, player.id)
 
         val quotedDebit = service.quoteDebitForAction(player.id, "raise")

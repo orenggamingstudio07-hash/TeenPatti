@@ -23,6 +23,7 @@ internal class AppEnvironment {
     var lowBalanceCheckEnabled: Boolean = true
     var lowBalancePotPercent: Int = 50
     var actionHandsEnabled: Boolean = false
+    var botWinRatePercent: Int = 0
     var minStake: Int = 0
     var maxStake: Int = 0
     var maxRoundsBeforeForcedShow: Int = 0

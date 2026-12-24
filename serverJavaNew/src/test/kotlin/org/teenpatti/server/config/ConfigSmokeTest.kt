@@ -78,6 +78,7 @@ internal class ConfigSmokeTest {
                 it.setProperty("LOW_BALANCE_CHECK_ENABLED", "false")
                 it.setProperty("LOW_BALANCE_POT_PERCENT", "50")
                 it.setProperty("ACTION_HANDS_ENABLED", "true")
+                it.setProperty("BOT_WIN_RATE_PERCENT", "60")
             }
 
         val result = appConfig.appEnvironment(environment)
@@ -87,6 +88,7 @@ internal class ConfigSmokeTest {
         assertEquals(false, result.lowBalanceCheckEnabled)
         assertEquals(50, result.lowBalancePotPercent)
         assertEquals(true, result.actionHandsEnabled)
+        assertEquals(60, result.botWinRatePercent)
     }
 
     private fun completePlatformEnv(): MockEnvironment =

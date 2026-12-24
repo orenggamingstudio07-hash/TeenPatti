@@ -33,6 +33,7 @@ internal class AppEnvironmentConfig {
         env.lowBalanceCheckEnabled = boolean(environment, "LOW_BALANCE_CHECK_ENABLED", true)
         env.lowBalancePotPercent = number(environment, "LOW_BALANCE_POT_PERCENT", 50).coerceIn(1, 100)
         env.actionHandsEnabled = boolean(environment, "ACTION_HANDS_ENABLED", false)
+        env.botWinRatePercent = number(environment, "BOT_WIN_RATE_PERCENT", 0).coerceIn(0, 99)
         env.minStake = number(environment, "MIN_STAKE", 1000)
         env.maxStake = number(environment, "MAX_STAKE", 64000)
         env.maxRoundsBeforeForcedShow = number(environment, "MAX_ROUNDS_BEFORE_FORCED_SHOW", 18)

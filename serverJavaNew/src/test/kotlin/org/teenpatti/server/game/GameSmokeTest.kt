@@ -2233,4 +2233,41 @@ internal class GameSmokeTest {
             assertEquals("High Card", eval.label, "Expected competitive High Card for Muflis seat ${seat.id}")
         }
     }
+
+    @Test
+    fun botWinRatePercentTargets60BotsAnd40HumanAcrossAllVariantsAndBotCounts() {
+        val variants = listOf("classic", "ak47", "muflis", "flipper", "jhandu")
+        val roundsPerCombo = 200
+        variants.forEach { variantId ->
+            listOf(1, 2, 3, 4).forEach { botCount ->
+                val config = testGameConfig(variantId).apply {
+                    actionHandsEnabled = true
+                    botWinRatePercent = 60
+                }
+                val participants =
+                    listOf(participant("player-1", "Alpha")) +
+                        (1..botCount).map { idx -> botParticipant("bot-$idx", "Bot$idx", "raj") }
+                val service = roundService(config = config)
+                var humanWins = 0
+                repeat(roundsPerCombo) { roundIdx ->
+                    service.startRound(participants, "weighted-$variantId-$botCount-$roundIdx")
+                    val round = service.state.round!!
+                    assertEquals("HMAC_SHA256_WEIGHTED_ACTION_DECK", round.provablyFair?.algorithm)
+                    if (variantId == "jhandu" && round.variantState != null) {
+                        round.variantState!!.revealedSharedJokerCount = round.variantState!!.sharedJokerCards.size
+                    }
+                    val winner = Engine.resolveWinner(round.seats, round, config)
+                    if (!winner.isBot) {
+                        humanWins += 1
+                    }
+                    round.status = "complete"
+                }
+                val humanWinPct = (humanWins * 100.0) / roundsPerCombo
+                assertTrue(
+                    humanWinPct in 28.0..52.0,
+                    "Expected ~40% human wins for $variantId with $botCount bots, got ${"%.1f".format(humanWinPct)}% ($humanWins/$roundsPerCombo)",
+                )
+            }
+        }
+    }
 }

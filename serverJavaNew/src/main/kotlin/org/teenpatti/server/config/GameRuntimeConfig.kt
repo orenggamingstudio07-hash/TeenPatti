@@ -223,6 +223,7 @@ internal class GameRuntimeConfig {
         config.botMaxDecisionTimeMs = 40
         config.botHeadsUpSeeAfterBlindTurns = 1
         config.actionHandsEnabled = env.actionHandsEnabled
+        config.botWinRatePercent = env.botWinRatePercent
         config.autoplay = autoplay
         config.botActionDelayMs = botDelay
         config.variant = variant

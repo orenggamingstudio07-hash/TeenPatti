@@ -9,6 +9,9 @@ internal object ProvablyFairSupport {
     private const val VERSION = "pf_v1"
     private const val ALGORITHM = "HMAC_SHA256_FISHER_YATES"
     private const val ACTION_DECK_ALGORITHM = "HMAC_SHA256_ACTION_DECK"
+    private const val WEIGHTED_DECK_ALGORITHM = "HMAC_SHA256_WEIGHTED_DECK"
+    private const val WEIGHTED_ACTION_DECK_ALGORITHM = "HMAC_SHA256_WEIGHTED_ACTION_DECK"
+    private const val MAX_WEIGHTED_DEAL_ATTEMPTS = 16
     private const val UINT32_MODULUS = 1L shl 32
 
     @JvmStatic
@@ -26,7 +29,6 @@ internal object ProvablyFairSupport {
         require(participants.size >= 2) { "At least two participants are required." }
         require(serverSeed.isNotBlank()) { "Server seed is required." }
 
-        val deck = Engine.createDeck().toMutableList()
         val canonicalInput = canonicalRoundInput(config, participants, roundId, playerSeedInputs)
         val masterSeed = TokenSupport.hmacSha256(serverSeed.toByteArray(Charsets.UTF_8), canonicalInput)
         val random = DeterministicRandom(masterSeed)
@@ -34,15 +36,71 @@ internal object ProvablyFairSupport {
         val resolvedOpeningPlayerIndex =
             openingPlayerIndex?.coerceIn(0, participants.size - 1)
                 ?: random.nextInt(participants.size)
-        shuffleDeck(deck, random)
 
-        val remainingDeck = deck.toMutableList()
-        val result = CreatedDeal()
-        result.openingPlayerIndex = resolvedOpeningPlayerIndex
-        repeat(participants.size) {
-            result.hands.add(mutableListOf())
+        val humanIndices = participants.indices.filter { !participants[it].isBot }
+        val botIndices = participants.indices.filter { participants[it].isBot }
+        val useWeightedSide =
+            config.botWinRatePercent in 1..99 &&
+                humanIndices.isNotEmpty() &&
+                botIndices.isNotEmpty()
+        val targetWinnerIsBot =
+            if (useWeightedSide) random.nextInt(100) < config.botWinRatePercent else null
+
+        var deck = mutableListOf<Card>()
+        var result = CreatedDeal()
+        val maxAttempts = if (useWeightedSide) MAX_WEIGHTED_DEAL_ATTEMPTS else 1
+        for (attempt in 0 until maxAttempts) {
+            deck = Engine.createDeck().toMutableList()
+            shuffleDeck(deck, random)
+            val remainingDeck = deck.toMutableList()
+            result = CreatedDeal()
+            result.openingPlayerIndex = resolvedOpeningPlayerIndex
+            repeat(participants.size) {
+                result.hands.add(mutableListOf())
+            }
+
+            dealSingleAttempt(result, remainingDeck, participants, config, random)
+
+            if (!useWeightedSide || targetWinnerIsBot == null) {
+                break
+            }
+            val targetIndices = if (targetWinnerIsBot) botIndices else humanIndices
+            if (alignWinningHandToSide(result, participants, config, targetIndices, random)) {
+                break
+            }
         }
 
+        val state = ProvablyFairState()
+        state.version = VERSION
+        state.algorithm =
+            when {
+                useWeightedSide && config.actionHandsEnabled -> WEIGHTED_ACTION_DECK_ALGORITHM
+                useWeightedSide -> WEIGHTED_DECK_ALGORITHM
+                config.actionHandsEnabled -> ACTION_DECK_ALGORITHM
+                else -> ALGORITHM
+            }
+        state.roundId = roundId
+        state.serverSeedHash = TokenSupport.sha256Hex(serverSeed)
+        state.serverSeed = serverSeed
+        state.deckHash = TokenSupport.sha256Hex(deck.joinToString(",") { it.id })
+        state.openingPlayerIndex = resolvedOpeningPlayerIndex
+        for (item in playerSeedInputs) {
+            val copy = ProvablyFairPlayerSeedInput()
+            copy.playerId = item.playerId
+            copy.clientSeed = item.clientSeed
+            state.playerSeedInputs.add(copy)
+        }
+        result.provablyFair = state
+        return result
+    }
+
+    private fun dealSingleAttempt(
+        result: CreatedDeal,
+        remainingDeck: MutableList<Card>,
+        participants: List<RoundParticipant>,
+        config: GameConfig,
+        random: DeterministicRandom,
+    ) {
         // Deal first 3 normal cards to each participant
         val initialCards = Math.min(3, config.variant.cardsPerSeat)
         if (config.actionHandsEnabled && initialCards == 3) {
@@ -119,23 +177,88 @@ internal object ProvablyFairSupport {
                 result.sharedCards.add(remainingDeck.removeAt(0))
             }
         }
+    }
 
-        val state = ProvablyFairState()
-        state.version = VERSION
-        state.algorithm = if (config.actionHandsEnabled) ACTION_DECK_ALGORITHM else ALGORITHM
-        state.roundId = roundId
-        state.serverSeedHash = TokenSupport.sha256Hex(serverSeed)
-        state.serverSeed = serverSeed
-        state.deckHash = TokenSupport.sha256Hex(deck.joinToString(",") { it.id })
-        state.openingPlayerIndex = resolvedOpeningPlayerIndex
-        for (item in playerSeedInputs) {
-            val copy = ProvablyFairPlayerSeedInput()
-            copy.playerId = item.playerId
-            copy.clientSeed = item.clientSeed
-            state.playerSeedInputs.add(copy)
+    /**
+     * Evaluates the dealt hands under the exact variant rules (Classic, AK47, Muflis, Flipper, Jhandu)
+     * and swaps complete hands so the strongest hand(s) sit on [targetIndices] (bots combined or humans combined).
+     * Swapping whole hands preserves Flipper blue-card pairing and Jhandu 3rd-card shared wildcard ranks.
+     */
+    private fun alignWinningHandToSide(
+        deal: CreatedDeal,
+        participants: List<RoundParticipant>,
+        config: GameConfig,
+        targetIndices: List<Int>,
+        random: DeterministicRandom,
+    ): Boolean {
+        val tempRound = RoundState()
+        val variantState = RoundVariantState()
+        variantState.variantId = config.variant.id
+        if (config.variant.sharedJokerMode == "progressive_three") {
+            variantState.sharedJokerCards = deal.sharedCards.toMutableList()
+            variantState.revealedSharedJokerCount = deal.sharedCards.size
         }
-        result.provablyFair = state
-        return result
+        if (config.variant.publicCardMode == "third_card_rank_joker") {
+            deal.hands.forEach { hand ->
+                if (hand.size >= 3) {
+                    variantState.sharedJokerCards.add(hand[2])
+                }
+            }
+        }
+        val wildcardRanks = linkedSetOf<String>()
+        wildcardRanks.addAll(config.variant.wildcardRanks)
+        variantState.sharedJokerCards.forEach { card -> card.rank?.let(wildcardRanks::add) }
+        variantState.wildcardRanks = wildcardRanks.toMutableList()
+        tempRound.variantState = variantState
+
+        participants.indices.forEach { index ->
+            val seat = SeatState()
+            seat.id = participants[index].id
+            seat.isBot = participants[index].isBot
+            seat.active = true
+            val hand = deal.hands[index]
+            if (config.variant.publicCardMode == "flipper_blue_card") {
+                seat.cards = hand.take(3).toMutableList()
+                seat.reserveCards = hand.drop(3).take(1).toMutableList()
+            } else {
+                seat.cards = hand.take(3).toMutableList()
+                seat.reserveCards = hand.drop(3).toMutableList()
+            }
+            tempRound.seats.add(seat)
+        }
+
+        val evaluations = tempRound.seats.map { Engine.evaluateSeatHand(it, tempRound, config) }
+        var bestEval = evaluations.first()
+        for (eval in evaluations.drop(1)) {
+            if (Engine.compareEvaluations(eval, bestEval, config) > 0) {
+                bestEval = eval
+            }
+        }
+        val bestIndices = evaluations.indices.filter { Engine.compareEvaluations(evaluations[it], bestEval, config) == 0 }
+        if (bestIndices.size > targetIndices.size) {
+            return false
+        }
+
+        val targetSet = targetIndices.toSet()
+        val winnersOutsideTarget = bestIndices.filterNot { targetSet.contains(it) }
+        if (winnersOutsideTarget.isEmpty()) {
+            return true
+        }
+        val availableTargetSlots =
+            targetIndices
+                .filterNot { bestIndices.contains(it) }
+                .toMutableList()
+        if (availableTargetSlots.size < winnersOutsideTarget.size) {
+            return false
+        }
+        for (winnerIdx in winnersOutsideTarget) {
+            val pickPos = random.nextInt(availableTargetSlots.size)
+            val targetIdx = availableTargetSlots.removeAt(pickPos)
+            val tmp = deal.hands[winnerIdx]
+            deal.hands[winnerIdx] = deal.hands[targetIdx]
+            deal.hands[targetIdx] = tmp
+        }
+        return true
     }
 
     private fun canonicalRoundInput(

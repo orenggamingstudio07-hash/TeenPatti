@@ -74,18 +74,6 @@ internal class ClassicBotPolicy(
             utilities["see"] = seeDrive
         }
 
-        if (legal.contains("raise")) {
-            val blindRaiseDrive =
-                -0.85 -
-                    (situation.stackPressure * 2.2) -
-                    (situation.potRatio * 0.5) -
-                    (situation.raiseCount * 0.45) +
-                    (if (situation.recentOpponentAction == "blind") 0.5 else 0.0) +
-                    (if (situation.activePlayers >= 3) 0.15 else 0.0) +
-                    centeredNoise(0.45)
-            utilities["raise"] = blindRaiseDrive
-        }
-
         if (legal.contains("pack")) {
             val blindPackDrive =
                 -2.6 +

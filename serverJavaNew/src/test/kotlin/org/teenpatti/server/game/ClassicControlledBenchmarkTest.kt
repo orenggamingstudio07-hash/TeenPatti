@@ -154,7 +154,7 @@ internal class ClassicControlledBenchmarkTest {
                                     } else {
                                         policy.chooseSeenTurn(round, actor, ctx, actorIndex)
                                     }
-                                    applyProductionHeadsUpRule(ctx)
+                                    applyProductionHeadsUpRule(ctx, actor.seen)
                                     metrics.totalLatencyNs += (System.nanoTime() - t0)
                                     metrics.decisions += 1
                                     if (!legal.contains(ctx.chosenAction)) metrics.illegal += 1
@@ -333,12 +333,13 @@ internal class ClassicControlledBenchmarkTest {
     }
 
     /** Matches PublicBotDecisionEngine.enforceHeadsUpNoPackShowRule for Classic. */
-    private fun applyProductionHeadsUpRule(context: BotDecisionContext) {
+    private fun applyProductionHeadsUpRule(context: BotDecisionContext, seatSeen: Boolean) {
         if (context.activePlayerCount != 2) return
-        if (context.legalActions.contains("show")) {
+        if (seatSeen && context.legalActions.contains("show")) {
             context.chosenAction = "show"
         } else if (context.chosenAction == "pack") {
-            val fallback = listOf("chaal", "blind", "see", "raise").firstOrNull { context.legalActions.contains(it) }
+            val candidates = if (seatSeen) listOf("chaal", "raise") else listOf("blind", "see")
+            val fallback = candidates.firstOrNull { context.legalActions.contains(it) }
             if (fallback != null) context.chosenAction = fallback
         }
     }
@@ -465,7 +466,7 @@ internal class ClassicControlledBenchmarkTest {
             legal.add("chaal")
         }
         val raiseStake = Engine.getPlayerRaiseStake(round, seat, config)
-        if (raiseStake <= config.maxStake * config.blindSeenMultiplier && seat.balance >= raiseStake) legal.add("raise")
+        if (seat.seen && raiseStake <= config.maxStake * config.blindSeenMultiplier && seat.balance >= raiseStake) legal.add("raise")
         legal.add("pack")
         if (seat.seen && Engine.canRequestSideshow(round, seat, actorIndex)) legal.add("sideshow")
         val active = Engine.getActiveSeats(round)

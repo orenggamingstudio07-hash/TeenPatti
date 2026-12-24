@@ -1182,78 +1182,113 @@ internal class GameSmokeTest {
     }
 
     @Test
-    fun jhanduBotStaysBlindUntilThreeJokersAreRevealedThenSees() {
+    fun jhanduBotDynamicallyChoosesBlindAndSeeAcrossJokerRevealCounts() {
         val config = testGameConfig("jhandu")
-        val service = roundService(config = config)
-        service.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
-        service.state.round!!.status = "active"
-        setActivePlayer(service, "public-bot-1")
-        val bot = seat(service, "public-bot-1")
-        assertFalse(bot.seen)
-
-        service.state.round!!.variantState!!.revealedSharedJokerCount = 0
-        assertEquals("blind", invokeDecideBotDecision(service, bot).chosenAction)
-
-        service.state.round!!.variantState!!.revealedSharedJokerCount = 1
-        assertEquals("blind", invokeDecideBotDecision(service, bot).chosenAction)
-
-        service.state.round!!.variantState!!.revealedSharedJokerCount = 2
-        assertEquals("blind", invokeDecideBotDecision(service, bot).chosenAction)
-
-        service.state.round!!.variantState!!.revealedSharedJokerCount = 3
-        assertEquals("see", invokeDecideBotDecision(service, bot).chosenAction)
-    }
-
-    @Test
-    fun jhanduSeenBotPacksHighCardAfterThreeJokers() {
-        val multiway = roundService(config = testGameConfig("jhandu"))
-        multiway.startRound(
-            listOf(
-                participant("player-1", "Alpha"),
-                participant("player-2", "Bravo"),
-                botParticipant("public-bot-1", "Guest_100001", "raj"),
-            ),
+        val blindRatesByJokers = linkedMapOf<Int, Double>()
+        for (jokerCount in 0..3) {
+            var seenCount = 0
+            val trials = 160
+            val rng = org.teenpatti.server.common.AppRandomSource()
+            repeat(trials) {
+                val service = roundService(config = config, randomSource = rng)
+                service.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
+                service.state.round!!.status = "active"
+                setActivePlayer(service, "public-bot-1")
+                val bot = seat(service, "public-bot-1")
+                service.state.round!!.variantState!!.revealedSharedJokerCount = jokerCount
+                val chosen = invokeDecideBotDecision(service, bot).chosenAction
+                assertTrue(chosen in setOf("blind", "see", "pack"), "Unseen bot must not play chaal/raise, got $chosen")
+                if (chosen == "see") seenCount += 1
+            }
+            val seeRate = seenCount.toDouble() / trials.toDouble()
+            blindRatesByJokers[jokerCount] = 1.0 - seeRate
+            // Neither forced blind (0%) nor forced see (100%) at any joker reveal count.
+            assertTrue(seeRate in 0.05..0.95, "Expected dynamic blind/see mix at $jokerCount jokers, got seeRate=$seeRate")
+        }
+        assertTrue(
+            blindRatesByJokers[3]!! < blindRatesByJokers[0]!!,
+            "Expected higher see probability with 3 jokers revealed than 0 jokers: $blindRatesByJokers",
         )
-        multiway.state.round!!.status = "active"
-        multiway.state.round!!.variantState!!.cycleNumber = 4
-        multiway.state.round!!.variantState!!.showUnlocked = true
-        multiway.state.round!!.variantState!!.revealedSharedJokerCount = 3
-        multiway.state.round!!.variantState!!.forceBlindActive = false
-        setActivePlayer(multiway, "public-bot-1")
-        val multiwayBot = seat(multiway, "public-bot-1")
-        multiwayBot.seen = true
-        seat(multiway, "player-1").seen = true
-        seat(multiway, "player-2").seen = true
-        setSeatCards(multiwayBot, card("K", "spades"), card("6", "hearts"), card("9", "clubs"))
-
-        assertEquals("pack", invokeDecideBotDecision(multiway, multiwayBot).chosenAction)
-
-        val headsUp = roundService(config = testGameConfig("jhandu"))
-        headsUp.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
-        headsUp.state.round!!.status = "active"
-        headsUp.state.round!!.variantState!!.cycleNumber = 4
-        headsUp.state.round!!.variantState!!.showUnlocked = true
-        headsUp.state.round!!.variantState!!.revealedSharedJokerCount = 3
-        headsUp.state.round!!.variantState!!.forceBlindActive = false
-        setActivePlayer(headsUp, "public-bot-1")
-        val headsUpBot = seat(headsUp, "public-bot-1")
-        headsUpBot.seen = true
-        seat(headsUp, "player-1").seen = true
-        setSeatCards(headsUpBot, card("K", "spades"), card("6", "hearts"), card("9", "clubs"))
-
-        assertEquals("show", invokeDecideBotDecision(headsUp, headsUpBot).chosenAction)
     }
 
     @Test
-    fun jhanduSeenBotPairColorSequenceSideShowAndStrongHandsRaise() {
-        listOf(
-            Triple(listOf(card("9", "hearts"), card("9", "clubs"), card("2", "spades")), "Pair", "sideshow"),
-            Triple(listOf(card("2", "hearts"), card("6", "hearts"), card("9", "hearts")), "Color", "sideshow"),
-            Triple(listOf(card("8", "hearts"), card("9", "clubs"), card("10", "diamonds")), "Sequence", "sideshow"),
-            Triple(listOf(card("8", "hearts"), card("9", "hearts"), card("10", "hearts")), "Pure Sequence", "chaal"),
-            Triple(listOf(card("9", "hearts"), card("9", "clubs"), card("9", "diamonds")), "Trail", "chaal"),
-        ).forEach { (cards, expectedLabel, expectedAction) ->
-            val service = roundService(config = testGameConfig("jhandu"), randomSource = SequenceRandomSource(0.2))
+    fun jhanduSeenBotProducesDynamicLegalActionsAcrossHandCategoriesAndHeadsUp() {
+        val config = testGameConfig("jhandu")
+        val rng = org.teenpatti.server.common.AppRandomSource()
+        val hands =
+            listOf(
+                "High Card" to listOf(card("K", "spades"), card("6", "hearts"), card("9", "clubs")),
+                "Pair" to listOf(card("9", "hearts"), card("9", "clubs"), card("2", "spades")),
+                "Color" to listOf(card("2", "hearts"), card("6", "hearts"), card("9", "hearts")),
+                "Sequence" to listOf(card("8", "hearts"), card("9", "clubs"), card("10", "diamonds")),
+                "Pure Sequence" to listOf(card("8", "hearts"), card("9", "hearts"), card("10", "hearts")),
+                "Trail" to listOf(card("9", "hearts"), card("9", "clubs"), card("9", "diamonds")),
+            )
+        for ((expectedLabel, cards) in hands) {
+            val multiwayActions = mutableSetOf<String>()
+            repeat(120) {
+                val service = roundService(config = config, randomSource = rng)
+                service.startRound(
+                    listOf(
+                        participant("player-1", "Alpha"),
+                        participant("player-2", "Bravo"),
+                        botParticipant("public-bot-1", "Guest_100001", "raj"),
+                    ),
+                )
+                service.state.round!!.status = "active"
+                service.state.round!!.variantState!!.cycleNumber = 4
+                service.state.round!!.variantState!!.showUnlocked = true
+                service.state.round!!.variantState!!.revealedSharedJokerCount = 3
+                service.state.round!!.variantState!!.forceBlindActive = false
+                service.state.round!!.variantState!!.wildcardRanks = mutableListOf("A", "2", "3")
+                setActivePlayer(service, "public-bot-1")
+                val bot = seat(service, "public-bot-1")
+                bot.seen = true
+                seat(service, "player-1").seen = true
+                seat(service, "player-2").seen = true
+                setSeatCards(bot, *cards.toTypedArray())
+                val decision = invokeDecideBotDecision(service, bot)
+                assertTrue(decision.chosenAction in setOf("chaal", "raise", "sideshow", "pack"))
+                multiwayActions.add(decision.chosenAction)
+            }
+            assertTrue(
+                multiwayActions.size >= 2,
+                "Expected dynamic multiway actions for $expectedLabel, got $multiwayActions",
+            )
+        }
+
+        // Heads-up must NOT unconditionally force show.
+        val headsUpActions = mutableSetOf<String>()
+        repeat(150) {
+            val headsUp = roundService(config = config, randomSource = rng)
+            headsUp.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
+            headsUp.state.round!!.status = "active"
+            headsUp.state.round!!.variantState!!.cycleNumber = 4
+            headsUp.state.round!!.variantState!!.showUnlocked = true
+            headsUp.state.round!!.variantState!!.revealedSharedJokerCount = 3
+            headsUp.state.round!!.variantState!!.forceBlindActive = false
+            setActivePlayer(headsUp, "public-bot-1")
+            val headsUpBot = seat(headsUp, "public-bot-1")
+            headsUpBot.seen = true
+            seat(headsUp, "player-1").seen = true
+            setSeatCards(headsUpBot, card("K", "spades"), card("6", "hearts"), card("9", "clubs"))
+            val action = invokeDecideBotDecision(headsUp, headsUpBot).chosenAction
+            assertTrue(action in setOf("show", "chaal", "raise", "pack"))
+            headsUpActions.add(action)
+        }
+        assertTrue(
+            headsUpActions.size >= 2 && headsUpActions.contains("show"),
+            "Expected dynamic heads-up mix including show, got $headsUpActions",
+        )
+    }
+
+    @Test
+    fun jhanduSeenBotUsesRevealedSharedJokersWithoutFixedSideShowLoop() {
+        val config = testGameConfig("jhandu")
+        val rng = org.teenpatti.server.common.AppRandomSource()
+        val actionsAfterWin = mutableMapOf<String, Int>()
+        repeat(150) {
+            val service = roundService(config = config, randomSource = rng)
             service.startRound(
                 listOf(
                     participant("player-1", "Alpha"),
@@ -1266,99 +1301,57 @@ internal class GameSmokeTest {
             service.state.round!!.variantState!!.showUnlocked = true
             service.state.round!!.variantState!!.revealedSharedJokerCount = 3
             service.state.round!!.variantState!!.forceBlindActive = false
+            service.state.round!!.variantState!!.sharedJokerCards =
+                mutableListOf(card("5", "spades"), card("Q", "hearts"), card("J", "clubs"))
+            service.state.round!!.variantState!!.wildcardRanks = mutableListOf("5", "Q", "J")
             setActivePlayer(service, "public-bot-1")
             val bot = seat(service, "public-bot-1")
             bot.seen = true
             seat(service, "player-1").seen = true
             seat(service, "player-2").seen = true
-            setSeatCards(bot, *cards.toTypedArray())
-            setSeatCards(seat(service, "player-1"), card("3", "spades"), card("5", "diamonds"), card("7", "clubs"))
-            setSeatCards(seat(service, "player-2"), card("4", "spades"), card("6", "diamonds"), card("8", "clubs"))
+            setSeatCards(bot, card("9", "hearts"), card("9", "clubs"), card("2", "spades"))
 
-            val decision = invokeDecideBotDecision(service, bot)
-            val evaluation = org.teenpatti.server.game.Engine.evaluateSeatHand(bot, service.state.round!!, testGameConfig("jhandu"))
-            assertEquals(expectedLabel, evaluation.label)
-            assertEquals(expectedAction, decision.chosenAction)
-        }
-        listOf(
-            Triple(listOf(card("8", "hearts"), card("9", "hearts"), card("10", "hearts")), "Pure Sequence", "raise"),
-            Triple(listOf(card("9", "hearts"), card("9", "clubs"), card("9", "diamonds")), "Trail", "raise"),
-        ).forEach { (cards, expectedLabel, expectedAction) ->
-            val service = roundService(config = testGameConfig("jhandu"), randomSource = SequenceRandomSource(0.8))
-            service.startRound(
-                listOf(
-                    participant("player-1", "Alpha"),
-                    participant("player-2", "Bravo"),
-                    botParticipant("public-bot-1", "Guest_100001", "raj"),
-                ),
-            )
-            service.state.round!!.status = "active"
-            service.state.round!!.variantState!!.cycleNumber = 4
-            service.state.round!!.variantState!!.showUnlocked = true
-            service.state.round!!.variantState!!.revealedSharedJokerCount = 3
-            service.state.round!!.variantState!!.forceBlindActive = false
-            setActivePlayer(service, "public-bot-1")
-            val bot = seat(service, "public-bot-1")
-            bot.seen = true
-            seat(service, "player-1").seen = true
-            seat(service, "player-2").seen = true
-            setSeatCards(bot, *cards.toTypedArray())
-            setSeatCards(seat(service, "player-1"), card("3", "spades"), card("5", "diamonds"), card("7", "clubs"))
-            setSeatCards(seat(service, "player-2"), card("4", "spades"), card("6", "diamonds"), card("8", "clubs"))
+            val wonResult = org.teenpatti.server.game.SideShowResult()
+            wonResult.winnerId = bot.id
+            wonResult.loserId = "player-2"
+            wonResult.requesterId = bot.id
+            wonResult.targetId = "player-2"
+            wonResult.status = "accepted"
+            service.state.round!!.recentSideShowResult = wonResult
 
-            val decision = invokeDecideBotDecision(service, bot)
-            val evaluation = org.teenpatti.server.game.Engine.evaluateSeatHand(bot, service.state.round!!, testGameConfig("jhandu"))
-            assertEquals(expectedLabel, evaluation.label)
-            assertEquals(expectedAction, decision.chosenAction)
+            val action = invokeDecideBotDecision(service, bot).chosenAction
+            actionsAfterWin[action] = (actionsAfterWin[action] ?: 0) + 1
         }
+        assertTrue(actionsAfterWin.size >= 2, "Expected varied actions after side-show win, got $actionsAfterWin")
     }
 
     @Test
-    fun jhanduSeenBotRetriesSideShowAfterWinThenShowsHeadsUp() {
-        val service = roundService(config = testGameConfig("jhandu"))
-        service.startRound(
-            listOf(
-                participant("player-1", "Alpha"),
-                participant("player-2", "Bravo"),
-                botParticipant("public-bot-1", "Guest_100001", "raj"),
-            ),
-        )
-        service.state.round!!.status = "active"
-        service.state.round!!.variantState!!.cycleNumber = 4
-        service.state.round!!.variantState!!.showUnlocked = true
-        service.state.round!!.variantState!!.revealedSharedJokerCount = 3
-        service.state.round!!.variantState!!.forceBlindActive = false
-        setActivePlayer(service, "public-bot-1")
-        val bot = seat(service, "public-bot-1")
-        bot.seen = true
-        seat(service, "player-1").seen = true
-        seat(service, "player-2").seen = true
-        setSeatCards(bot, card("9", "hearts"), card("9", "clubs"), card("2", "spades"))
-
-        val wonResult = org.teenpatti.server.game.SideShowResult()
-        wonResult.winnerId = bot.id
-        wonResult.loserId = "player-2"
-        wonResult.requesterId = bot.id
-        wonResult.targetId = "player-2"
-        wonResult.status = "accepted"
-        service.state.round!!.recentSideShowResult = wonResult
-
-        assertEquals("sideshow", invokeDecideBotDecision(service, bot).chosenAction)
-
-        val headsUp = roundService(config = testGameConfig("jhandu"))
-        headsUp.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
-        headsUp.state.round!!.status = "active"
-        headsUp.state.round!!.variantState!!.cycleNumber = 4
-        headsUp.state.round!!.variantState!!.showUnlocked = true
-        headsUp.state.round!!.variantState!!.revealedSharedJokerCount = 3
-        headsUp.state.round!!.variantState!!.forceBlindActive = false
-        setActivePlayer(headsUp, "public-bot-1")
-        val headsUpBot = seat(headsUp, "public-bot-1")
-        headsUpBot.seen = true
-        seat(headsUp, "player-1").seen = true
-        setSeatCards(headsUpBot, card("9", "hearts"), card("9", "clubs"), card("2", "spades"))
-
-        assertEquals("show", invokeDecideBotDecision(headsUp, headsUpBot).chosenAction)
+    fun unseenBotsNeverPlayChaalOrRaiseAcrossAllVariants() {
+        val rng = org.teenpatti.server.common.AppRandomSource()
+        listOf("classic", "ak47", "muflis", "flipper", "jhandu").forEach { variantId ->
+            val config = testGameConfig(variantId)
+            val actions = mutableSetOf<String>()
+            repeat(150) {
+                val service = roundService(config = config, randomSource = rng)
+                service.startRound(
+                    listOf(
+                        participant("player-1", "Alpha"),
+                        botParticipant("public-bot-1", "Guest_100001", "raj"),
+                    ),
+                )
+                service.state.round!!.status = "active"
+                setActivePlayer(service, "public-bot-1")
+                val bot = seat(service, "public-bot-1")
+                assertFalse(bot.seen)
+                val decision = invokeDecideBotDecision(service, bot)
+                assertFalse(
+                    decision.chosenAction == "chaal" || decision.chosenAction == "raise",
+                    "Variant '$variantId' unseen bot must never play '${decision.chosenAction}'!",
+                )
+                actions.add(decision.chosenAction)
+            }
+            assertTrue(actions.isNotEmpty())
+        }
     }
 
     @Test

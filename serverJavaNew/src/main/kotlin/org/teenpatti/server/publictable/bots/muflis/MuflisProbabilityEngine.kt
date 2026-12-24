@@ -61,17 +61,6 @@ internal object MuflisProbabilityEngine {
                     antiRepeat("see") +
                     noise(0.42)
         }
-        if (legal.contains("raise")) {
-            // Occasional blind raises pressure tight/high-folding opponents.
-            utilities["raise"] =
-                -0.65 +
-                    (opponent.pressureFoldRate * opponent.confidence * 0.85) -
-                    (state.stackPressure * 1.90) -
-                    (state.raiseCount * 0.35) +
-                    (if (state.recentOpponentAction == "blind") 0.40 else 0.0) +
-                    antiRepeat("raise") +
-                    noise(0.55)
-        }
         if (legal.contains("pack")) {
             utilities["pack"] =
                 -2.15 +

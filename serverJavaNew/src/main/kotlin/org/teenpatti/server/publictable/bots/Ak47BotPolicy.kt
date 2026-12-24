@@ -67,15 +67,6 @@ internal class Ak47BotPolicy(
                     (if (situation.recentOpponentAction == "raise") 0.5 else 0.0) +
                     centeredNoise(0.38)
         }
-        if (legal.contains("raise")) {
-            utilities["raise"] =
-                -0.75 -
-                    (situation.stackPressure * 2.1) -
-                    (situation.potRatio * 0.4) -
-                    (situation.raiseCount * 0.4) +
-                    (if (situation.recentOpponentAction == "blind") 0.55 else 0.0) +
-                    centeredNoise(0.48)
-        }
         if (legal.contains("pack")) {
             utilities["pack"] =
                 -2.4 +

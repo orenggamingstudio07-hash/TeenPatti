@@ -56,27 +56,32 @@ internal class PublicBotDecisionEngine(
 
         if (!seat.seen) {
             chooseUnseenTurn(round, seat, context)
-            enforceHeadsUpNoPackShowRule(context)
+            enforceHeadsUpNoPackShowRule(context, seatSeen = false)
+            if (context.chosenAction == "chaal" || context.chosenAction == "raise") {
+                context.chosenAction = listOf("blind", "see", "pack").firstOrNull { context.legalActions.contains(it) } ?: "pack"
+                context.rationale = "Unseen guard: bots cannot play chaal or raise before seeing cards."
+            }
             return context
         }
 
         chooseSeenTurn(round, seat, actorIndex, context)
-        enforceHeadsUpNoPackShowRule(context)
+        enforceHeadsUpNoPackShowRule(context, seatSeen = true)
         return context
     }
 
-    private fun enforceHeadsUpNoPackShowRule(context: BotDecisionContext) {
+    private fun enforceHeadsUpNoPackShowRule(context: BotDecisionContext, seatSeen: Boolean) {
         if (activeVariantPolicy()?.overridesHeadsUpRule() == true) {
             return
         }
         if (context.activePlayerCount != 2) {
             return
         }
-        if (context.legalActions.contains("show")) {
+        if (seatSeen && context.legalActions.contains("show")) {
             context.chosenAction = "show"
             context.rationale = "Heads-up: bot never packs and calls show."
         } else if (context.chosenAction == "pack") {
-            val fallback = listOf("chaal", "blind", "see", "raise").firstOrNull { context.legalActions.contains(it) }
+            val candidates = if (seatSeen) listOf("chaal", "raise") else listOf("blind", "see")
+            val fallback = candidates.firstOrNull { context.legalActions.contains(it) }
             if (fallback != null) {
                 context.chosenAction = fallback
                 context.rationale = "Heads-up: bot never packs; continuing with '$fallback' until show is legal."
@@ -228,7 +233,7 @@ internal class PublicBotDecisionEngine(
         if (canPay(round, seat, context.minCallAmount)) {
             legal.add(if (seat.seen) "chaal" else "blind")
         }
-        if (canPay(round, seat, context.raiseAmount)) {
+        if (seat.seen && canPay(round, seat, context.raiseAmount)) {
             legal.add("raise")
         }
         legal.add("pack")

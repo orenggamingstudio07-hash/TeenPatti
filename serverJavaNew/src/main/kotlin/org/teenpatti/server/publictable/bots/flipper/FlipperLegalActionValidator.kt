@@ -24,7 +24,8 @@ internal object FlipperLegalActionValidator {
                 "see" -> !seat.seen
                 "blind" -> !seat.seen
                 "chaal" -> seat.seen
-                "raise", "pack" -> true
+                "raise" -> seat.seen
+                "pack" -> true
                 else -> false
             }
         }

@@ -477,7 +477,7 @@ internal class PublicTableManager(
             stillQueued.forEach { session -> tryAssignMatchmakingTable(listOf(session)) }
             return heldForBetweenRounds
         }
-        val groupSize = config.playerCount
+        val groupSize = maxHumanPlayers()
         val groups =
             stillQueued
                 .groupBy(::sessionTier)
@@ -713,7 +713,7 @@ internal class PublicTableManager(
             if (identity != null && tableHasMatchmakingIdentity(table, identity)) {
                 continue
             }
-            if (activePlayerCount(table) >= config.playerCount) {
+            if (activePlayerCount(table) >= maxHumanPlayers()) {
                 continue
             }
             return table
@@ -745,7 +745,7 @@ internal class PublicTableManager(
                 continue
             }
             val liveHumanCount = seating(table).seatedPlayerIds.count { isLivePublicPlayer(loadSession(it)) }
-            if (liveHumanCount <= 0 || liveHumanCount >= config.playerCount) {
+            if (liveHumanCount <= 0 || liveHumanCount >= maxHumanPlayers()) {
                 continue
             }
             val expiresAt =
@@ -788,7 +788,10 @@ internal class PublicTableManager(
         session.expiresAt = null
         session.nextRoundReady = false
         session.status = "active_at_table"
-        if (!seating.seatedPlayerIds.contains(session.id)) {
+        if (seating.seatedPlayerIds.contains(session.id).not()) {
+            if (activePlayerCount(table) >= maxHumanPlayers()) {
+                return false
+            }
             seating.seatedPlayerIds.add(session.id)
         }
         seating.waitingPlayerIds.remove(session.id)
@@ -860,7 +863,7 @@ internal class PublicTableManager(
         val waitingEligible = seating.waitingPlayerIds.filter { isLivePublicPlayer(loadSession(it)) }
         val removedSeated = seating.seatedPlayerIds.filter { !retained.contains(it) }
         removedSeated.forEach { removeFromNextRound(table, it) }
-        val availableSlots = maxOf(0, config.playerCount - retained.size)
+        val availableSlots = maxOf(0, maxHumanPlayers() - retained.size)
         val promoted = waitingEligible.take(availableSlots)
         val remainingWaiting = waitingEligible.drop(promoted.size).toMutableList()
         val lobbyPromoted =
@@ -1225,7 +1228,12 @@ internal class PublicTableManager(
         forcedBotCount: Int?,
     ): MutableList<RoundParticipant> {
         val participants = mutableListOf<RoundParticipant>()
+        val maxHumans = maxHumanPlayers()
+        val seenPlayerIds = linkedSetOf<String>()
         for (playerId in playerIds) {
+            if (participants.size >= maxHumans || !seenPlayerIds.add(playerId)) {
+                continue
+            }
             val session = loadSession(playerId) ?: continue
             val participant = RoundParticipant()
             participant.id = session.id
@@ -1236,7 +1244,12 @@ internal class PublicTableManager(
             participant.clientSeed = session.clientSeed
             participants.add(participant)
         }
-        val botCount = forcedBotCount ?: targetBotCount(participants.size)
+        val botCount =
+            when {
+                forcedBotCount != null -> forcedBotCount.coerceIn(0, maxOf(0, config.playerCount - participants.size))
+                participants.isEmpty() -> 0
+                else -> reservedBotCount()
+            }
         val botSlots = activeBotSlots(table, botCount)
         refreshBotSlotNames(botSlots)
         for (botSlot in botSlots) {
@@ -1260,25 +1273,37 @@ internal class PublicTableManager(
         }
     }
 
+    /** Permanent reserved bot seats per public table (never depends on real player count). */
+    private fun reservedBotCount(): Int =
+        config.publicTableMaxBots.coerceIn(0, maxOf(0, config.playerCount - 1))
+
+    /** Maximum real human seats available after reserving [reservedBotCount] bot seats. */
+    private fun maxHumanPlayers(): Int =
+        maxOf(1, config.playerCount - reservedBotCount())
+
     private fun targetBotCount(realPlayerCount: Int): Int =
-        if (realPlayerCount <= 0) {
-            0
-        } else {
-            // Start with up to publicTableMaxBots when 1 real player is seated,
-            // and remove 1 bot for each additional real player joining (1-for-1 replacement).
-            // E.g. maxBots=2: 1 real -> 2 bots, 2 reals -> 1 bot, 3+ reals -> 0 bots.
-            // E.g. maxBots=4 (5-seat table): 1 real -> 4 bots, 2 -> 3, 3 -> 2, 4 -> 1, 5 -> 0.
-            val seatsLeft = maxOf(0, config.playerCount - realPlayerCount)
-            val remainingBots = maxOf(0, config.publicTableMaxBots - (realPlayerCount - 1))
-            minOf(remainingBots, seatsLeft)
-        }
+        if (realPlayerCount <= 0) 0 else reservedBotCount()
 
     private fun activeBotSlots(table: ManagedPublicTable, botCount: Int): MutableList<PublicBotSlot> {
         val seating = seating(table)
-        while (seating.botSlots.size < botCount) {
+        val safeBotCount = botCount.coerceAtLeast(0)
+        // Deduplicate & restore any malformed reserved bot slot without touching valid permanent bots.
+        val validSlots = mutableListOf<PublicBotSlot>()
+        val seenBotIds = linkedSetOf<String>()
+        for (slot in seating.botSlots) {
+            if (slot.id.isBlank() || !seenBotIds.add(slot.id)) {
+                continue
+            }
+            if (slot.avatar.isBlank()) {
+                slot.avatar = listOf("raj", "captain", "maya", "ace")[randomSource.nextInt(4)]
+            }
+            validSlots.add(slot)
+        }
+        seating.botSlots = validSlots
+        while (seating.botSlots.size < safeBotCount) {
             seating.botSlots.add(createBotSlot(table, seating))
         }
-        return seating.botSlots.take(botCount).toMutableList()
+        return seating.botSlots.take(safeBotCount).toMutableList()
     }
 
     private fun createBotSlot(table: ManagedPublicTable, seating: PublicSeatingState): PublicBotSlot {
@@ -1564,6 +1589,15 @@ internal class PublicTableManager(
         val seating = table.service.state.publicSeating!!
         if (seating.botSlots.isEmpty()) {
             seating.botSlots = mutableListOf()
+        } else {
+            // Prevent duplicate bot entries when restoring persisted seating state.
+            val unique = LinkedHashMap<String, PublicBotSlot>()
+            for (slot in seating.botSlots) {
+                if (slot.id.isNotBlank() && !unique.containsKey(slot.id)) {
+                    unique[slot.id] = slot
+                }
+            }
+            seating.botSlots = unique.values.toMutableList()
         }
         seedBotSlotsFromCurrentRound(table, seating)
         seating.botSequence = nextBotSequence(table, seating)

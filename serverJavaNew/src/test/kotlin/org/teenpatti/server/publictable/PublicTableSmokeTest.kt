@@ -60,8 +60,10 @@ internal class PublicTableSmokeTest {
         val scheduler = CapturingScheduler()
         val tableRepository = InMemoryTableRepository()
         val sessionRepository = InMemoryPublicSessionRepository()
+        val config = testGameConfig("classic").apply { publicTableMaxBots = 2 }
         val manager =
             publicManager(
+                config = config,
                 tableRepository = tableRepository,
                 sessionRepository = sessionRepository,
                 scheduler = scheduler,
@@ -257,27 +259,95 @@ internal class PublicTableSmokeTest {
     }
 
     @Test
-    fun publicTableReplacesBotsOneForOneAsNewRealPlayersJoin() {
-        val config = testGameConfig("classic").apply { publicTableMaxBots = 2 }
-        val manager = publicManager(config = config)
-        val method =
+    fun publicTableKeepsFixedBotSeatsAndCapsRealPlayersToRemainingSeats() {
+        val config = testGameConfig("classic").apply {
+            playerCount = 5
+            publicTableMaxBots = 2
+        }
+        val tableRepository = InMemoryTableRepository()
+        val sessionRepository = InMemoryPublicSessionRepository()
+        val clock = MutableClock()
+        val manager = publicManager(config, tableRepository, sessionRepository, InMemoryRoundHistoryRepository(), clock)
+
+        val targetBotCountMethod =
             PublicTableManager::class.java.getDeclaredMethod("targetBotCount", Int::class.javaPrimitiveType)
-        method.isAccessible = true
+        targetBotCountMethod.isAccessible = true
+        val maxHumanPlayersMethod =
+            PublicTableManager::class.java.getDeclaredMethod("maxHumanPlayers")
+        maxHumanPlayersMethod.isAccessible = true
 
-        assertEquals(0, method.invoke(manager, 0))
-        assertEquals(2, method.invoke(manager, 1))
-        assertEquals(1, method.invoke(manager, 2))
-        assertEquals(0, method.invoke(manager, 3))
-        assertEquals(0, method.invoke(manager, 4))
-        assertEquals(0, method.invoke(manager, 5))
+        assertEquals(3, maxHumanPlayersMethod.invoke(manager))
+        assertEquals(0, targetBotCountMethod.invoke(manager, 0))
+        assertEquals(2, targetBotCountMethod.invoke(manager, 1))
+        assertEquals(2, targetBotCountMethod.invoke(manager, 2))
+        assertEquals(2, targetBotCountMethod.invoke(manager, 3))
 
-        val fullTableConfig = testGameConfig("classic").apply { publicTableMaxBots = 4 }
-        val fullTableManager = publicManager(config = fullTableConfig)
-        assertEquals(4, method.invoke(fullTableManager, 1))
-        assertEquals(3, method.invoke(fullTableManager, 2))
-        assertEquals(2, method.invoke(fullTableManager, 3))
-        assertEquals(1, method.invoke(fullTableManager, 4))
-        assertEquals(0, method.invoke(fullTableManager, 5))
+        // End-to-end: 3 real players share one table with the SAME 2 permanent bots; 4th gets a NEW table.
+        val alpha = manager.joinPublicTable("Alpha", clientSeed("Alpha"))
+        val tableId = alpha["tableId"] as String
+        val bravo = manager.joinPublicTable("Bravo", clientSeed("Bravo"))
+        val charlie = manager.joinPublicTable("Charlie", clientSeed("Charlie"))
+        val delta = manager.joinPublicTable("Delta", clientSeed("Delta"))
+
+        assertEquals(tableId, bravo["tableId"])
+        assertEquals(tableId, charlie["tableId"])
+        assertNotEquals(tableId, delta["tableId"])
+
+        val table = managedTable(manager, tableId)
+        invokeMaybeStartNextRound(manager, table)
+        val round1Seats = table.service.state.round!!.seats
+        val round1BotIds = round1Seats.filter { it.isBot }.map { it.id }.toSet()
+        assertEquals(5, round1Seats.size)
+        assertEquals(3, round1Seats.count { !it.isBot })
+        assertEquals(2, round1BotIds.size)
+
+        // Next round: same 2 reserved bot seats remain intact (no removal, no duplication).
+        table.service.state.round!!.status = "complete"
+        table.service.state.round!!.settledAt = clock.nowIso()
+        listOf(alpha, bravo, charlie).forEach {
+            val s = sessionRepository.loadSession(it["playerId"] as String)!!
+            s.nextRoundReady = true
+            sessionRepository.saveSession(s)
+        }
+        invokeMaybeStartNextRound(manager, table)
+        val round2Seats = table.service.state.round!!.seats
+        val round2BotIds = round2Seats.filter { it.isBot }.map { it.id }.toSet()
+        assertEquals(5, round2Seats.size)
+        assertEquals(3, round2Seats.count { !it.isBot })
+        assertEquals(round1BotIds, round2BotIds)
+
+        // Corrupt/remove a reserved bot slot and confirm lifecycle manager restores it without duplicates.
+        table.service.state.publicSeating!!.botSlots.removeAt(0)
+        table.service.state.round!!.status = "complete"
+        table.service.state.round!!.settledAt = clock.nowIso()
+        listOf(alpha, bravo, charlie).forEach {
+            val s = sessionRepository.loadSession(it["playerId"] as String)!!
+            s.nextRoundReady = true
+            sessionRepository.saveSession(s)
+        }
+        invokeMaybeStartNextRound(manager, table)
+        val round3Seats = table.service.state.round!!.seats
+        assertEquals(5, round3Seats.size)
+        assertEquals(3, round3Seats.count { !it.isBot })
+        assertEquals(2, round3Seats.count { it.isBot })
+        assertEquals(2, round3Seats.filter { it.isBot }.map { it.id }.toSet().size)
+
+        val fullBotConfig = testGameConfig("classic").apply {
+            playerCount = 5
+            publicTableMaxBots = 4
+        }
+        val fullBotManager = publicManager(config = fullBotConfig)
+        assertEquals(1, maxHumanPlayersMethod.invoke(fullBotManager))
+        assertEquals(4, targetBotCountMethod.invoke(fullBotManager, 1))
+
+        val oneBotConfig = testGameConfig("classic").apply {
+            playerCount = 5
+            publicTableMaxBots = 1
+        }
+        val oneBotManager = publicManager(config = oneBotConfig)
+        assertEquals(4, maxHumanPlayersMethod.invoke(oneBotManager))
+        assertEquals(1, targetBotCountMethod.invoke(oneBotManager, 1))
+        assertEquals(1, targetBotCountMethod.invoke(oneBotManager, 4))
     }
 
     @Test
@@ -557,7 +627,10 @@ internal class PublicTableSmokeTest {
 
     @Test
     fun publicDealerTipDoesNotClearExistingReadyState() {
-        val config = testGameConfig("classic").apply { playerCount = 2 }
+        val config = testGameConfig("classic").apply {
+            playerCount = 2
+            publicTableMaxBots = 0
+        }
         val tableRepository = InMemoryTableRepository()
         val sessionRepository = InMemoryPublicSessionRepository()
         val clock = MutableClock()
@@ -590,7 +663,10 @@ internal class PublicTableSmokeTest {
     @Test
     fun publicDealerTipDoesNotRescheduleNextRoundWindow() {
         val scheduler = RecordingScheduler()
-        val config = testGameConfig("classic").apply { playerCount = 2 }
+        val config = testGameConfig("classic").apply {
+            playerCount = 2
+            publicTableMaxBots = 1
+        }
         val manager =
             PublicTableManager(
                 config,

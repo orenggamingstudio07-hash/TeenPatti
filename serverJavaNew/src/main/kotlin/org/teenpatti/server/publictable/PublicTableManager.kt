@@ -1264,9 +1264,13 @@ internal class PublicTableManager(
         if (realPlayerCount <= 0) {
             0
         } else {
-            // Always fill remaining seats with bots so multi-human tables stay full
-            // (e.g. 1 real → 4 bots, 2 reals → 3 bots, … up to playerCount).
-            minOf(config.publicTableMaxBots, maxOf(0, config.playerCount - realPlayerCount))
+            // Start with up to publicTableMaxBots when 1 real player is seated,
+            // and remove 1 bot for each additional real player joining (1-for-1 replacement).
+            // E.g. maxBots=2: 1 real -> 2 bots, 2 reals -> 1 bot, 3+ reals -> 0 bots.
+            // E.g. maxBots=4 (5-seat table): 1 real -> 4 bots, 2 -> 3, 3 -> 2, 4 -> 1, 5 -> 0.
+            val seatsLeft = maxOf(0, config.playerCount - realPlayerCount)
+            val remainingBots = maxOf(0, config.publicTableMaxBots - (realPlayerCount - 1))
+            minOf(remainingBots, seatsLeft)
         }
 
     private fun activeBotSlots(table: ManagedPublicTable, botCount: Int): MutableList<PublicBotSlot> {

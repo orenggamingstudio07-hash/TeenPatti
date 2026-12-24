@@ -257,6 +257,30 @@ internal class PublicTableSmokeTest {
     }
 
     @Test
+    fun publicTableReplacesBotsOneForOneAsNewRealPlayersJoin() {
+        val config = testGameConfig("classic").apply { publicTableMaxBots = 2 }
+        val manager = publicManager(config = config)
+        val method =
+            PublicTableManager::class.java.getDeclaredMethod("targetBotCount", Int::class.javaPrimitiveType)
+        method.isAccessible = true
+
+        assertEquals(0, method.invoke(manager, 0))
+        assertEquals(2, method.invoke(manager, 1))
+        assertEquals(1, method.invoke(manager, 2))
+        assertEquals(0, method.invoke(manager, 3))
+        assertEquals(0, method.invoke(manager, 4))
+        assertEquals(0, method.invoke(manager, 5))
+
+        val fullTableConfig = testGameConfig("classic").apply { publicTableMaxBots = 4 }
+        val fullTableManager = publicManager(config = fullTableConfig)
+        assertEquals(4, method.invoke(fullTableManager, 1))
+        assertEquals(3, method.invoke(fullTableManager, 2))
+        assertEquals(2, method.invoke(fullTableManager, 3))
+        assertEquals(1, method.invoke(fullTableManager, 4))
+        assertEquals(0, method.invoke(fullTableManager, 5))
+    }
+
+    @Test
     fun publicManagerSupportsJoiningAllConfiguredVariants() {
         listOf("ak47", "muflis", "flipper", "jhandu").forEach { variantId ->
             val config = testGameConfig(variantId)

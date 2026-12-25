@@ -122,13 +122,19 @@ function SettingsPanel({
   );
 }
 
-function SharedJokersTray({ sharedJokers = [] }) {
+function SharedJokersTray({ sharedJokers = [], desktopInline = false }) {
   if (!sharedJokers.length) {
     return null;
   }
 
   return (
-    <div className="absolute left-1/2 top-[18%] z-[30] flex -translate-x-1/2 flex-col items-center gap-1 rounded-[10px] border border-[#ffffff14] bg-[linear-gradient(180deg,rgba(7,49,54,0.92),rgba(4,23,27,0.96))] px-2 py-1.5 shadow-[0_10px_18px_rgba(0,0,0,0.28)] backdrop-blur-md desktop-landscape:top-[51%]">
+    <div
+      className={
+        desktopInline
+          ? "hidden items-center gap-2 rounded-[10px] border border-[#ffffff14] bg-[linear-gradient(180deg,rgba(7,49,54,0.92),rgba(4,23,27,0.96))] px-2.5 py-1 shadow-[0_10px_18px_rgba(0,0,0,0.28)] backdrop-blur-md desktop-landscape:flex"
+          : "absolute left-1/2 top-[18%] z-[30] flex -translate-x-1/2 flex-col items-center gap-1 rounded-[10px] border border-[#ffffff14] bg-[linear-gradient(180deg,rgba(7,49,54,0.92),rgba(4,23,27,0.96))] px-2 py-1.5 shadow-[0_10px_18px_rgba(0,0,0,0.28)] backdrop-blur-md desktop-landscape:hidden"
+      }
+    >
       <span className="text-[6px] font-black uppercase tracking-[0.14em] text-white/72">
         Shared Jokers
       </span>
@@ -1349,17 +1355,28 @@ export default function CasinoTable({
               ))}
 
               <div
-                ref={potRef}
-                className={`pointer-events-none absolute left-1/2 top-[48.6%] z-[29] -translate-x-1/2 -translate-y-1/2 text-center transition-opacity duration-[1200ms] ease-out desktop-landscape:top-[58%] ${
-                  potCollected ? "opacity-0" : potTransferring ? "opacity-35" : "opacity-100"
+                className={`pointer-events-none absolute left-1/2 top-[48.6%] z-[29] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 ${
+                  showSharedJokersTray ? "desktop-landscape:top-[56.5%]" : "desktop-landscape:top-[58%]"
                 }`}
               >
-                <span className="block text-[8px] font-black uppercase tracking-[0.16em] text-white/54">
-                  Table Pot
-                </span>
-                <strong className="mt-1 block text-[28px] font-black leading-none text-[#ffde83] sm:text-[32px] transition-transform duration-300">
-                  {formatLocalizedNumber(displayedPotAmount, currency, lang)}
-                </strong>
+                {showSharedJokersTray ? <SharedJokersTray sharedJokers={sharedJokers} desktopInline /> : null}
+                <div
+                  ref={potRef}
+                  className={`text-center transition-opacity duration-[1200ms] ease-out ${
+                    potCollected ? "opacity-0" : potTransferring ? "opacity-35" : "opacity-100"
+                  }`}
+                >
+                  <span className="block text-[8px] font-black uppercase tracking-[0.16em] text-white/54">
+                    Table Pot
+                  </span>
+                  <strong className={`mt-1 block font-black leading-none text-[#ffde83] transition-transform duration-300 ${
+                    showSharedJokersTray
+                      ? "text-[28px] sm:text-[32px] desktop-landscape:text-[24px]"
+                      : "text-[28px] sm:text-[32px]"
+                  }`}>
+                    {formatLocalizedNumber(displayedPotAmount, currency, lang)}
+                  </strong>
+                </div>
               </div>
 
               {(potPayoutFlights.length > 0 || chipTransferFlights.length > 0) ? (

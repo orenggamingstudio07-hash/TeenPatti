@@ -78,9 +78,12 @@ internal class PublicBotDecisionEngine(
         if (context.activePlayerCount != 2) {
             return
         }
-        // ClassicBotPolicy handles its own heads-up rules (pack without Ace, play Color/Pairs up to
-        // their 50% / 60-70% pot cap before calling show). Don't override its seen decision to show.
-        if (seatSeen && config.variant.id.equals("classic", ignoreCase = true)) {
+        // Classic & Flipper handle their own heads-up rules (pack without Ace, play Color/Pairs up to
+        // their 50% / 60-70% pot cap before calling show). Don't override their seen decision to show.
+        val usesHumanFocusedHeadsUp =
+            config.variant.id.equals("classic", ignoreCase = true) ||
+                config.variant.id.equals("flipper", ignoreCase = true)
+        if (seatSeen && usesHumanFocusedHeadsUp) {
             if (shouldPackHighCardWithoutAceHeadsUpVsHuman(round, seat, context)) {
                 context.chosenAction = "pack"
                 context.rationale = "Heads-up vs human: High Card without Ace packs instead of calling show."
@@ -105,7 +108,8 @@ internal class PublicBotDecisionEngine(
         seat: SeatState,
         context: BotDecisionContext,
     ): Boolean {
-        if (!config.variant.id.equals("classic", ignoreCase = true)) {
+        val variantId = config.variant.id
+        if (!variantId.equals("classic", ignoreCase = true) && !variantId.equals("flipper", ignoreCase = true)) {
             return false
         }
         if (!context.legalActions.contains("pack")) {

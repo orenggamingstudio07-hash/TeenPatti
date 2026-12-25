@@ -527,16 +527,89 @@ internal class GameSmokeTest {
             assertTrue(actions.size >= 2, "Expected dynamic Flipper actions for $label, got $actions")
         }
 
-        // Global heads-up rule still forces show when legal.
+        // Heads-up vs human: High Card without Ace packs (not show); with Ace shows.
         val headsUp = roundService(config = config, randomSource = rng)
         headsUp.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
         headsUp.state.round!!.status = "active"
         setActivePlayer(headsUp, "public-bot-1")
         val headsUpBot = seat(headsUp, "public-bot-1")
         headsUpBot.seen = true
+        headsUpBot.reserveCards = mutableListOf(card("3", "diamonds"))
         seat(headsUp, "player-1").seen = true
         setSeatCards(headsUpBot, card("K", "spades"), card("6", "hearts"), card("9", "clubs"))
+        assertEquals("pack", invokeDecideBotDecision(headsUp, headsUpBot).chosenAction)
+        setSeatCards(headsUpBot, card("A", "spades"), card("6", "hearts"), card("9", "clubs"))
         assertEquals("show", invokeDecideBotDecision(headsUp, headsUpBot).chosenAction)
+    }
+
+    @Test
+    fun flipperHumanFocusedPolicyRulesAndBotFallback() {
+        val config = testGameConfig("flipper").apply { maxPotAmount = 10_000 }
+        val rng = org.teenpatti.server.common.AppRandomSource()
+
+        // 1. Human sees -> bot immediately sees; ignores other bot while human is active & blind.
+        val svc = roundService(config = config, randomSource = rng)
+        svc.startRound(
+            listOf(
+                participant("player-1", "Alpha"),
+                botParticipant("public-bot-1", "Bot1", "raj"),
+                botParticipant("public-bot-2", "Bot2", "maya"),
+            ),
+        )
+        svc.state.round!!.status = "active"
+        setActivePlayer(svc, "public-bot-1")
+        seat(svc, "player-1").seen = false
+        seat(svc, "public-bot-2").seen = true
+        val blindActions = (1..80).map { invokeDecideBotDecision(svc, seat(svc, "public-bot-1")).chosenAction }.toSet()
+        assertTrue(blindActions.contains("blind"), "Expected Flipper bot to stay blind sometimes while human is blind, got $blindActions")
+
+        seat(svc, "player-1").seen = true
+        repeat(20) {
+            assertEquals("see", invokeDecideBotDecision(svc, seat(svc, "public-bot-1")).chosenAction)
+        }
+
+        // Human packs -> bot falls back to treating active other bot as human and sees.
+        seat(svc, "player-1").packed = true
+        repeat(20) {
+            assertEquals("see", invokeDecideBotDecision(svc, seat(svc, "public-bot-1")).chosenAction)
+        }
+
+        // 2. Heads-up vs human: Blue Flipper upgrades 2-5-9 + reserve 9 into Pair (plays raise/chaal below 50%, shows at >=50%).
+        val hu = roundService(config = config, randomSource = rng)
+        hu.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Bot1", "raj")))
+        hu.state.round!!.status = "active"
+        setActivePlayer(hu, "public-bot-1")
+        val huBot = seat(hu, "public-bot-1")
+        huBot.seen = true
+        seat(hu, "player-1").seen = true
+        setSeatCards(huBot, card("2", "spades"), card("5", "hearts"), card("9", "clubs"))
+        huBot.reserveCards = mutableListOf(card("9", "diamonds"))
+        hu.state.round!!.potAmount = 2_000
+        val lowPairBelow = (1..80).map { invokeDecideBotDecision(hu, huBot).chosenAction }.toSet()
+        assertEquals(setOf("raise", "chaal"), lowPairBelow, "Expected Flipper-upgraded low pair below 50% pot to mix raise/chaal, got $lowPairBelow")
+        hu.state.round!!.potAmount = 5_500
+        repeat(20) {
+            assertEquals("show", invokeDecideBotDecision(hu, huBot).chosenAction)
+        }
+
+        // 3. Heads-up vs human: High pair (Q-Q-4) mixes raise/chaal below 60% pot, shows at >=70%.
+        setSeatCards(huBot, card("Q", "spades"), card("Q", "hearts"), card("4", "clubs"))
+        huBot.reserveCards = mutableListOf(card("3", "diamonds"))
+        hu.state.round!!.potAmount = 2_000
+        val highPairBelow = (1..80).map { invokeDecideBotDecision(hu, huBot).chosenAction }.toSet()
+        assertEquals(setOf("raise", "chaal"), highPairBelow, "Expected Flipper high pair below 60% pot to mix raise/chaal, got $highPairBelow")
+        hu.state.round!!.potAmount = 7_500
+        repeat(20) {
+            assertEquals("show", invokeDecideBotDecision(hu, huBot).chosenAction)
+        }
+
+        // 4. Heads-up vs human: High Card without Ace (even with inactive reserve card) packs.
+        setSeatCards(huBot, card("K", "spades"), card("5", "hearts"), card("8", "clubs"))
+        huBot.reserveCards = mutableListOf(card("3", "diamonds"))
+        hu.state.round!!.potAmount = 2_000
+        repeat(20) {
+            assertEquals("pack", invokeDecideBotDecision(hu, huBot).chosenAction)
+        }
     }
 
     @Test

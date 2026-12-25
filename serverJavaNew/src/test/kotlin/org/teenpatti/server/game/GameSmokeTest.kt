@@ -425,7 +425,7 @@ internal class GameSmokeTest {
         )
         pressured.state.round!!.status = "active"
         pressured.state.round!!.currentStake = 4_000
-        pressured.state.round!!.potAmount = 16_000
+        pressured.state.round!!.potAmount = 170_000
         setActivePlayer(pressured, "public-bot-1")
         val pressuredBot = seat(pressured, "public-bot-1")
         pressuredBot.seen = true
@@ -439,11 +439,13 @@ internal class GameSmokeTest {
 
         val pressuredActions = (1..150).map { invokeDecideBotDecision(pressured, pressuredBot) }
         assertTrue(pressuredActions.all { it.legalActions.contains(it.chosenAction) })
-        val pressuredPackRate = pressuredActions.count { it.chosenAction == "pack" } / 150.0
+        // Past the 50% pot cap for a low pair (8-8-4), bot exits via show / sideshow / pack instead of continuing chaal/raise.
+        val exitActions = setOf("show", "sideshow", "pack")
         assertTrue(
-            pressuredPackRate > calmPackRate,
-            "Expected higher pressure/raises to raise fold rate (calm=${"%.2f".format(calmPackRate)}, pressured=${"%.2f".format(pressuredPackRate)})",
+            pressuredActions.all { it.chosenAction in exitActions },
+            "Expected low pair past 50% pot cap to exit via show/sideshow/pack, got ${pressuredActions.map { it.chosenAction }.toSet()}",
         )
+        assertTrue(calmPackRate == 0.0, "Expected calm low pair under 50% pot cap not to pack, got $calmPackRate")
 
         // Heads-up rule across Classic/AK47: never pack; when both players are seen, always call show.
         // (Muflis and Flipper evaluate heads-up dynamically.)
@@ -623,6 +625,97 @@ internal class GameSmokeTest {
             aqPackRate < lowPackRate,
             "Expected A-Q-7 (pack=${"%.2f".format(aqPackRate)}) to stay in more often than 7-5-2 (pack=${"%.2f".format(lowPackRate)})",
         )
+    }
+
+    @Test
+    fun classicHumanFocusedPolicyRulesAndBotFallback() {
+        val config = testGameConfig("classic").apply { maxPotAmount = 10_000 }
+        val rng = org.teenpatti.server.common.AppRandomSource()
+
+        // 1. Human sees -> bot immediately sees on its turn.
+        val humanSeenSvc = roundService(config = config, randomSource = rng)
+        humanSeenSvc.startRound(
+            listOf(
+                participant("player-1", "Alpha"),
+                botParticipant("public-bot-1", "Bot1", "raj"),
+                botParticipant("public-bot-2", "Bot2", "maya"),
+            ),
+        )
+        humanSeenSvc.state.round!!.status = "active"
+        setActivePlayer(humanSeenSvc, "public-bot-1")
+        seat(humanSeenSvc, "player-1").seen = true
+        seat(humanSeenSvc, "public-bot-2").seen = false
+        repeat(20) {
+            assertEquals("see", invokeDecideBotDecision(humanSeenSvc, seat(humanSeenSvc, "public-bot-1")).chosenAction)
+        }
+
+        // 2. Only another BOT sees while real human is active & blind -> bot ignores the other bot.
+        val botOnlySeenSvc = roundService(config = config, randomSource = rng)
+        botOnlySeenSvc.startRound(
+            listOf(
+                participant("player-1", "Alpha"),
+                botParticipant("public-bot-1", "Bot1", "raj"),
+                botParticipant("public-bot-2", "Bot2", "maya"),
+            ),
+        )
+        botOnlySeenSvc.state.round!!.status = "active"
+        setActivePlayer(botOnlySeenSvc, "public-bot-1")
+        seat(botOnlySeenSvc, "player-1").seen = false
+        seat(botOnlySeenSvc, "public-bot-2").seen = true
+        val blindActionsIgnoringBot = (1..80).map { invokeDecideBotDecision(botOnlySeenSvc, seat(botOnlySeenSvc, "public-bot-1")).chosenAction }.toSet()
+        assertTrue(blindActionsIgnoringBot.contains("blind"), "Expected bot to stay blind sometimes while human is blind, got $blindActionsIgnoringBot")
+
+        // 3. Real human packs -> bot falls back to treating active other bot as human and immediately sees.
+        seat(botOnlySeenSvc, "player-1").packed = true
+        repeat(20) {
+            assertEquals("see", invokeDecideBotDecision(botOnlySeenSvc, seat(botOnlySeenSvc, "public-bot-1")).chosenAction)
+        }
+
+        // 4. High card without A/K/Q/J packs multiway and shows heads-up.
+        val hcMulti = roundService(config = config, randomSource = rng)
+        hcMulti.startRound(
+            listOf(
+                participant("player-1", "Alpha"),
+                participant("player-2", "Bravo"),
+                botParticipant("public-bot-1", "Bot1", "raj"),
+            ),
+        )
+        hcMulti.state.round!!.status = "active"
+        setActivePlayer(hcMulti, "public-bot-1")
+        val hcBot = seat(hcMulti, "public-bot-1")
+        hcBot.seen = true
+        seat(hcMulti, "player-1").seen = true
+        seat(hcMulti, "player-2").seen = true
+        setSeatCards(hcBot, card("2", "spades"), card("5", "hearts"), card("9", "clubs"))
+        repeat(20) {
+            assertEquals("pack", invokeDecideBotDecision(hcMulti, hcBot).chosenAction)
+        }
+
+        // 5. Color / high pair mixes raise/chaal/sideshow below 60% pot and exits at >= 70%.
+        hcMulti.state.round!!.potAmount = 2_000
+        setSeatCards(hcBot, card("Q", "spades"), card("Q", "hearts"), card("4", "clubs"))
+        val midPotActions = (1..120).map { invokeDecideBotDecision(hcMulti, hcBot).chosenAction }.toSet()
+        assertTrue(midPotActions.containsAll(setOf("raise", "chaal", "sideshow")), "Expected mixed actions for high pair below 60% pot, got $midPotActions")
+
+        hcMulti.state.round!!.potAmount = 7_500
+        val highPotActions = (1..30).map { invokeDecideBotDecision(hcMulti, hcBot).chosenAction }.toSet()
+        assertTrue(highPotActions.all { it in setOf("show", "sideshow", "pack") }, "Expected exit at >=70% pot for high pair, got $highPotActions")
+
+        // 6. Low pair (2..10) mixes below 50% pot and exits at >= 50%.
+        hcMulti.state.round!!.potAmount = 2_000
+        setSeatCards(hcBot, card("6", "spades"), card("6", "hearts"), card("4", "clubs"))
+        val lowPairBelowCap = (1..120).map { invokeDecideBotDecision(hcMulti, hcBot).chosenAction }.toSet()
+        assertTrue(lowPairBelowCap.containsAll(setOf("raise", "chaal", "sideshow")), "Expected mixed actions for low pair below 50% pot, got $lowPairBelowCap")
+
+        hcMulti.state.round!!.potAmount = 5_500
+        val lowPairAtCap = (1..30).map { invokeDecideBotDecision(hcMulti, hcBot).chosenAction }.toSet()
+        assertTrue(lowPairAtCap.all { it in setOf("show", "sideshow", "pack") }, "Expected exit at >=50% pot for low pair, got $lowPairAtCap")
+
+        // 7. Trail / Pure Sequence / Sequence mixes raise & chaal up to 100% pot.
+        hcMulti.state.round!!.potAmount = 9_500
+        setSeatCards(hcBot, card("8", "hearts"), card("9", "clubs"), card("10", "diamonds"))
+        val seqAtHighPot = (1..120).map { invokeDecideBotDecision(hcMulti, hcBot).chosenAction }.toSet()
+        assertEquals(setOf("raise", "chaal"), seqAtHighPot, "Expected raise/chaal mix for Sequence up to 100% pot, got $seqAtHighPot")
     }
 
     @Test

@@ -7,24 +7,38 @@ import org.teenpatti.server.game.EvaluatedHand
 import org.teenpatti.server.game.RoundState
 import org.teenpatti.server.game.SeatState
 import org.teenpatti.server.publictable.BotDecisionContext
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /**
- * Dynamic, situation-aware Classic bot policy.
+ * Human-focused dynamic Classic bot policy.
  *
- * Replaces fixed hand-category rules with continuous utility scoring over the live game
- * state (hand strength + kickers, pot size, call/chaal cost vs stack, active player count,
- * recent opponent actions, side-show history, and blind turns) combined with temperature-scaled
- * softmax sampling driven by the injected [RandomSource] (backed by SecureRandom in production).
+ * Target analysis rule:
+ * - While at least one real human player is active (not packed), bots analyze ONLY real human
+ *   player(s) and ignore other bots completely.
+ * - Once all real human players have packed, bots fall back to analyzing other active bots as
+ *   if they were human players.
  *
- * Guarantees:
- * - Only ever chooses from [BotDecisionContext.legalActions].
- * - Never peeks at opponents' hidden cards.
- * - Never uses fixed per-category probability tables; identical cards in different rounds
- *   and table situations produce varied, realistic decisions.
+ * Blind / unseen rule:
+ * - As soon as any analyzed player sees their cards, the bot immediately chooses `see` on its turn.
+ * - Otherwise it dynamically mixes `blind` / `see` / `pack` (never `chaal` or `raise` while unseen).
+ *
+ * Seen hand rules:
+ * - High Card without A, K, Q, J -> `pack` (heads-up -> `show`).
+ * - High Card with A, K, Q, J -> random mix of `chaal`, `sideshow`, `raise` (heads-up -> `show`).
+ * - Trail / Pure Sequence / Sequence -> random mix of `raise` and `chaal` up to 100% of pot.
+ * - Color or Pair of A/K/Q/J -> random mix of `raise`, `chaal`, `sideshow` up to 60–70% of pot,
+ *   then `show` if available (else `sideshow` / `pack`).
+ * - Pair of 2..10 -> random mix of `raise`, `chaal`, `sideshow` up to 50% of pot,
+ *   then `show` if available (else `sideshow` / `pack`).
+ *
+ * Uses SecureRandom-backed softmax sampling, Box-Muller noise, and light anti-repetition damping
+ * so the mix of legal actions stays unpredictable.
  */
 internal class ClassicBotPolicy(
     private val config: GameConfig,
@@ -37,51 +51,53 @@ internal class ClassicBotPolicy(
         seat: SeatState,
         context: BotDecisionContext,
     ): Boolean {
-        val legal = context.legalActions.toSet()
+        val legal = context.legalActions.filter { it != "chaal" && it != "raise" }.toSet()
         if (legal.isEmpty()) {
             context.chosenAction = "pack"
-            context.rationale = "Classic (dynamic): no legal action available."
+            context.rationale = "Classic: no legal action available."
             return true
         }
 
         val situation = extractSituation(round, seat, context)
-        // Small per-turn mood jitter so bots don't feel robotic or mirror identical blind streaks.
-        val mood = centeredNoise(0.35)
-        val utilities = linkedMapOf<String, Double>()
 
+        // Immediately see cards on this bot's turn if any analyzed target (human, or bot fallback) has seen.
+        if (situation.anyTargetSeen && legal.contains("see")) {
+            context.winProbability = 0.0
+            context.chosenAction = "see"
+            context.rationale =
+                "Classic (human-watch): analyzed ${situation.targetMode} saw cards, so bot immediately sees."
+            BotDecisionSupport.addScore(context, "see", 1.0, 0.0, 1.0, context.rationale)
+            return true
+        }
+
+        val utilities = linkedMapOf<String, Double>()
         if (legal.contains("blind")) {
-            val blindStay =
+            utilities["blind"] =
                 1.35 -
                     (situation.blindTurns * 0.42) -
                     (situation.raiseCount * 0.35) -
                     (situation.stackPressure * 1.8) -
-                    (if (situation.recentOpponentAction == "raise") 0.55 else 0.0) -
+                    (if (situation.recentTargetAction == "raise") 0.55 else 0.0) -
                     (if (situation.headsUp) 0.25 else 0.0) +
-                    mood
-            utilities["blind"] = blindStay
+                    centeredNoise(0.35)
         }
-
         if (legal.contains("see")) {
-            val seeDrive =
+            utilities["see"] =
                 0.75 +
                     (situation.blindTurns * 0.55) +
                     (situation.raiseCount * 0.48) +
                     (situation.potRatio * 0.65) +
-                    (situation.seenOpponentRatio * 0.35) +
-                    (if (situation.recentOpponentAction == "raise" || situation.recentOpponentAction == "sideshow-requested") 0.45 else 0.0) +
+                    (if (situation.recentTargetAction == "raise" || situation.recentTargetAction == "sideshow-requested") 0.45 else 0.0) +
                     (if (situation.headsUp) 0.2 else 0.0) +
-                    centeredNoise(0.3)
-            utilities["see"] = seeDrive
+                    centeredNoise(0.30)
         }
-
         if (legal.contains("pack")) {
-            val blindPackDrive =
+            utilities["pack"] =
                 -2.6 +
                     (situation.stackPressure * 3.8) +
                     (situation.raiseCount * 0.55) +
                     (situation.potOddsCost * 1.4) +
                     centeredNoise(0.25)
-            utilities["pack"] = blindPackDrive
         }
 
         val temperature = (0.72 + randomSource.nextDouble() * 0.35).coerceIn(0.65, 1.15)
@@ -89,7 +105,7 @@ internal class ClassicBotPolicy(
         context.winProbability = 0.0
         context.chosenAction = picked
         context.rationale =
-            "Classic (dynamic blind): chose '$picked' (blindTurns=${situation.blindTurns}, raises=${situation.raiseCount}, pot=${round.potAmount}, call=${context.minCallAmount})."
+            "Classic (dynamic blind, ${situation.targetMode}): '$picked' (blindTurns=${situation.blindTurns}, raises=${situation.raiseCount}, pot=${round.potAmount})."
         recordScores(context, utilities, temperature)
         return true
     }
@@ -103,127 +119,159 @@ internal class ClassicBotPolicy(
         val legal = context.legalActions.toSet()
         if (legal.isEmpty()) {
             context.chosenAction = "pack"
-            context.rationale = "Classic (dynamic): no legal action available."
+            context.rationale = "Classic: no legal action available."
             return true
         }
 
         val evaluation = BotDecisionSupport.evaluateOwnSeenHand(config, seat, context.visibleState)
         val baseStrength = computeHandStrength(evaluation)
         val situation = extractSituation(round, seat, context)
+        val label = evaluation.label.ifBlank { "category-${evaluation.category}" }
+        val ranks = evaluation.ranks.ifEmpty { seat.cards.mapNotNull { cardRankValue(it.rank) } }
+        val targetPlayedRaiseOrChaal = situation.recentTargetAction == "raise" || situation.recentTargetAction == "chaal"
 
-        // Perceived danger reflects opponent aggression, table size, and steepness of the call.
-        val opponentDanger =
-            (
-                (situation.raiseCount * 0.22) +
-                    (if (situation.recentOpponentAction == "raise") 0.18 else 0.0) +
-                    (if (situation.recentOpponentAction == "sideshow-requested") 0.08 else 0.0) +
-                    (situation.potOddsCost * 0.28) +
-                    (situation.stackPressure * 0.32) +
-                    ((situation.activePlayers - 2).coerceAtLeast(0) * 0.06)
-            ).coerceIn(0.0, 1.0)
+        context.winProbability = baseStrength
 
-        val confidenceBonus =
-            when (situation.sideShowOutcome) {
-                "won" -> 0.12
-                "denied" -> -0.05
-                else -> 0.0
+        fun repeatPenalty(action: String): Double =
+            if (situation.lastOwnAction == action) -0.35 else 0.0
+
+        // Helper: random unpredictable mix across the requested candidate actions (only legal ones).
+        fun chooseRandomMix(
+            candidates: List<String>,
+            biases: Map<String, Double> = emptyMap(),
+            temperature: Double = (0.95 + randomSource.nextDouble() * 0.35).coerceIn(0.85, 1.40),
+            note: String,
+        ): Boolean {
+            val utilities = linkedMapOf<String, Double>()
+            for (action in candidates) {
+                if (legal.contains(action)) {
+                    utilities[action] = (biases[action] ?: 0.0) + repeatPenalty(action) + centeredNoise(0.38)
+                }
             }
-        val blindOpponentBonus = if (situation.seenOpponentRatio < 0.5) 0.08 else 0.0
-        val effectiveStrength = (baseStrength + confidenceBonus + blindOpponentBonus - (opponentDanger * 0.38) + centeredNoise(0.08)).coerceIn(0.0, 1.0)
-
-        context.winProbability = effectiveStrength
-        val utilities = linkedMapOf<String, Double>()
-
-        val highRank = (evaluation.ranks.firstOrNull() ?: 8).coerceIn(2, 14)
-        val secondRank = (evaluation.ranks.getOrNull(1) ?: 7).coerceIn(2, 14)
-        val kickerFrac = ((secondRank - 2) / 12.0).coerceIn(0.0, 1.0)
-        // Real Teen Patti players strongly respect Ace-high hands (especially A-Q/A-K) and avoid
-        // trivially tossing them on calm or single-raise pots, while still folding under heavy pressure.
-        val aceHighHold =
-            if (evaluation.category == 1 && highRank == 14) {
-                (0.45 + kickerFrac * 0.55) * (1.0 - opponentDanger * 0.65)
-            } else {
-                0.0
+            if (utilities.isEmpty()) {
+                val fallback = BotDecisionSupport.firstLegal(context, "show", "sideshow", "chaal", "raise", "pack")
+                context.chosenAction = fallback
+                context.rationale = "Classic ($note): fallback to '$fallback'."
+                return true
             }
-
-        if (legal.contains("pack")) {
-            val packUtility =
-                1.45 -
-                    (effectiveStrength * 4.2) +
-                    (opponentDanger * 1.45) +
-                    (situation.stackPressure * 1.2) -
-                    (situation.potRatio * 0.55) -
-                    aceHighHold +
-                    (if (situation.headsUp) -0.35 else 0.15) +
-                    centeredNoise(0.32)
-            utilities["pack"] = packUtility
+            val picked = sampleSoftmax(utilities, temperature)
+            context.chosenAction = picked
+            context.rationale =
+                "Classic ($note, target=${situation.targetMode}, last=${situation.recentTargetAction ?: "none"}, pot=${"%.0f".format(situation.potRatio * 100)}%): $label -> '$picked'."
+            recordScores(context, utilities, temperature)
+            return true
         }
 
-        if (legal.contains("chaal")) {
-            // Strong hands sometimes slow-play (trap) via chaal; marginal hands float based on pot odds.
-            val sweetSpot = 1.0 - kotlin.math.abs(effectiveStrength - 0.58)
-            val chaalUtility =
-                1.05 +
-                    (sweetSpot * 0.95) +
-                    (situation.potRatio * 0.35) +
-                    (if (situation.recentOpponentAction == "raise" && baseStrength >= 0.68) 0.45 else 0.0) -
-                    (situation.stackPressure * 0.75) +
-                    centeredNoise(0.35)
-            utilities["chaal"] = chaalUtility
+        // Helper: enforce pot-cap threshold for Group B (60-70%) and Group C (50%).
+        fun handlePotCapReached(capLabel: String): Boolean {
+            val chosen =
+                when {
+                    legal.contains("show") -> "show"
+                    legal.contains("sideshow") -> "sideshow"
+                    legal.contains("pack") -> "pack"
+                    else -> BotDecisionSupport.firstLegal(context, "chaal", "raise", "pack")
+                }
+            context.chosenAction = chosen
+            context.rationale =
+                "Classic ($capLabel cap reached at ${"%.0f".format(situation.potRatio * 100)}%): $label -> '$chosen'."
+            BotDecisionSupport.addScore(context, chosen, 1.0, 0.0, 1.0, context.rationale)
+            return true
         }
 
-        if (legal.contains("raise")) {
-            // Value-raise stronger hands, mix in occasional bluffs on calm/blind/small tables.
-            val calmBluffWindow =
-                if (baseStrength < 0.42 && situation.raiseCount == 0 && situation.stackPressure < 0.25) 0.55 else 0.0
-            val raiseUtility =
-                -0.65 +
-                    (effectiveStrength * 2.85) +
-                    calmBluffWindow -
-                    (situation.stackPressure * 1.65) -
-                    (situation.potOddsCost * 0.6) -
-                    (situation.raiseCount * 0.28) +
-                    (if (situation.recentOpponentAction == "blind") 0.35 else 0.0) +
-                    (if (situation.headsUp) 0.2 else 0.0) +
-                    centeredNoise(0.45)
-            utilities["raise"] = raiseUtility
+        val pairRank = findPairRank(evaluation, seat)
+        val hasHighFaceOrAce = ranks.any { it in HIGH_CARD_KEEP_RANKS }
+
+        // 1. Trail (6), Pure Sequence (5), Sequence (4): mix Raise & Chaal up to 100% of pot.
+        if (evaluation.category in 4..6) {
+            if (legal.contains("show") && situation.headsUp) {
+                context.chosenAction = "show"
+                context.rationale = "Classic (heads-up strong made hand): $label -> 'show'."
+                return true
+            }
+            val biases =
+                if (targetPlayedRaiseOrChaal) {
+                    mapOf("raise" to 0.15, "chaal" to 0.15)
+                } else {
+                    mapOf("raise" to 0.10, "chaal" to 0.20)
+                }
+            return chooseRandomMix(
+                candidates = listOf("raise", "chaal"),
+                biases = biases,
+                note = "monster/sequence up to 100% pot",
+            )
         }
 
-        if (legal.contains("sideshow")) {
-            // Sideshow is attractive with medium hands or when probing an aggressive seen opponent.
-            val mediumFit = 1.0 - kotlin.math.abs(baseStrength - 0.45) * 1.6
-            val sideShowUtility =
-                0.1 +
-                    (mediumFit * 1.35) +
-                    (situation.potRatio * 0.5) +
-                    (if (situation.recentOpponentAction == "raise") 0.3 else 0.0) +
-                    (if (situation.sideShowOutcome == "won") 0.35 else 0.0) +
-                    (if (situation.sideShowOutcome == "denied") -0.65 else 0.0) -
-                    (if (baseStrength >= 0.85) 0.9 else 0.0) +
-                    centeredNoise(0.4)
-            utilities["sideshow"] = sideShowUtility
+        // 2. Color (3) or Pair of A/K/Q/J (14, 13, 12, 11): mix Raise, Chaal & SideShow up to 60-70% pot, then show.
+        if (evaluation.category == 3 || (evaluation.category == 2 && pairRank in HIGH_CARD_KEEP_RANKS)) {
+            val colorOrHighPairCap = computeStablePotCap(round.id, seat.id, minCap = 0.60, maxCap = 0.70)
+            if (situation.potRatio >= colorOrHighPairCap) {
+                return handlePotCapReached("color/high-pair ${(colorOrHighPairCap * 100).toInt()}%")
+            }
+            val biases =
+                if (situation.sideShowOutcome == "denied") {
+                    mapOf("raise" to 0.15, "chaal" to 0.20, "sideshow" to -0.35)
+                } else if (targetPlayedRaiseOrChaal) {
+                    mapOf("raise" to 0.10, "chaal" to 0.12, "sideshow" to 0.12)
+                } else {
+                    mapOf("raise" to 0.05, "chaal" to 0.15, "sideshow" to 0.10)
+                }
+            return chooseRandomMix(
+                candidates = listOf("raise", "chaal", "sideshow"),
+                biases = biases,
+                note = "color/high-pair up to ${(colorOrHighPairCap * 100).toInt()}% pot",
+            )
         }
 
-        if (legal.contains("show")) {
-            // Heads-up showdown becomes increasingly attractive as pot grows, stake rises, or hand is contested.
-            val showUtility =
-                0.35 +
-                    (situation.potRatio * 1.25) +
-                    (situation.stackPressure * 0.95) +
-                    (if (situation.raiseCount > 0) 0.35 else 0.0) +
-                    (if (baseStrength in 0.2..0.72) 0.55 else -0.1) +
-                    centeredNoise(0.42)
-            utilities["show"] = showUtility
+        // 3. Pair of 2..10: mix Raise, Chaal & SideShow up to 50% pot, then show.
+        if (evaluation.category == 2) {
+            if (situation.potRatio >= LOW_PAIR_POT_CAP) {
+                return handlePotCapReached("low-pair 50%")
+            }
+            val biases =
+                if (situation.sideShowOutcome == "denied") {
+                    mapOf("raise" to 0.05, "chaal" to 0.20, "sideshow" to -0.35)
+                } else if (targetPlayedRaiseOrChaal) {
+                    mapOf("raise" to 0.05, "chaal" to 0.15, "sideshow" to 0.15)
+                } else {
+                    mapOf("raise" to 0.0, "chaal" to 0.15, "sideshow" to 0.12)
+                }
+            return chooseRandomMix(
+                candidates = listOf("raise", "chaal", "sideshow"),
+                biases = biases,
+                note = "low-pair up to 50% pot",
+            )
         }
 
-        // Dynamic temperature keeps decisions varied and less predictable while respecting strong/weak context.
-        val clarity = kotlin.math.abs(effectiveStrength - 0.5) * 2.0
-        val temperature = (0.95 - (clarity * 0.22) + (randomSource.nextDouble() * 0.35)).coerceIn(0.62, 1.3)
-        val picked = sampleSoftmax(utilities, temperature)
-        context.chosenAction = picked
+        // 4. High Card WITH A, K, Q, or J: random mix of Chaal, SideShow & Raise (heads-up -> show).
+        if (evaluation.category == 1 && hasHighFaceOrAce) {
+            if (legal.contains("show") && situation.headsUp) {
+                context.chosenAction = "show"
+                context.rationale = "Classic (heads-up high card): $label -> 'show'."
+                return true
+            }
+            val biases =
+                if (situation.sideShowOutcome == "denied") {
+                    mapOf("chaal" to 0.20, "raise" to 0.05, "sideshow" to -0.40)
+                } else {
+                    mapOf("chaal" to 0.15, "sideshow" to 0.10, "raise" to 0.05)
+                }
+            return chooseRandomMix(
+                candidates = listOf("chaal", "sideshow", "raise"),
+                biases = biases,
+                note = "high-card with A/K/Q/J",
+            )
+        }
+
+        // 5. High Card WITHOUT A, K, Q, or J: pack multiway; heads-up -> show.
+        val chosen = BotDecisionSupport.firstLegal(context, "show", "pack")
+        context.chosenAction = chosen
         context.rationale =
-            "Classic (dynamic seen): ${evaluation.label.ifBlank { "hand" }} (strength=${"%.2f".format(baseStrength)}, danger=${"%.2f".format(opponentDanger)}, active=${situation.activePlayers}, pot=${round.potAmount}, call=${context.minCallAmount}, raises=${situation.raiseCount}) -> '$picked'."
-        recordScores(context, utilities, temperature)
+            if (chosen == "show") {
+                "Classic (heads-up): $label without A/K/Q/J -> 'show'."
+            } else {
+                "Classic (trap discipline): $label without A/K/Q/J -> 'pack'."
+            }
+        BotDecisionSupport.addScore(context, chosen, 1.0, 0.0, 1.0, context.rationale)
         return true
     }
 
@@ -234,9 +282,38 @@ internal class ClassicBotPolicy(
         return if (randomSource.nextDouble() < acceptProb) "sideshow_accept" else "sideshow_deny"
     }
 
-    /**
-     * Continuous hand strength in [0.0, 1.0] combining Teen Patti category and normalized rank/kicker values.
-     */
+    /** Deterministic per-(round, seat) pot cap inside [minCap, maxCap] so bot stays consistent inside a round. */
+    private fun computeStablePotCap(roundId: String?, seatId: String, minCap: Double, maxCap: Double): Double {
+        val seed = ((roundId ?: "").hashCode() * 31) xor seatId.hashCode()
+        val frac = (abs(seed.toLong()) % 101L) / 100.0
+        return minCap + (maxCap - minCap) * frac
+    }
+
+    private fun findPairRank(evaluation: EvaluatedHand, seat: SeatState): Int {
+        val evalRank = evaluation.ranks.firstOrNull()
+        if (evalRank != null && evalRank in 2..14) return evalRank
+        val counts = seat.cards.mapNotNull { cardRankValue(it.rank) }.groupingBy { it }.eachCount()
+        return counts.entries.firstOrNull { it.value >= 2 }?.key ?: 0
+    }
+
+    private fun cardRankValue(rank: String?): Int? =
+        when (rank?.uppercase()) {
+            "A" -> 14
+            "K" -> 13
+            "Q" -> 12
+            "J" -> 11
+            "10", "T" -> 10
+            "9" -> 9
+            "8" -> 8
+            "7" -> 7
+            "6" -> 6
+            "5" -> 5
+            "4" -> 4
+            "3" -> 3
+            "2" -> 2
+            else -> null
+        }
+
     private fun computeHandStrength(evaluation: EvaluatedHand): Double {
         val highRank = (evaluation.ranks.firstOrNull() ?: 8).coerceIn(2, 14)
         val secondRank = (evaluation.ranks.getOrNull(1) ?: 7).coerceIn(2, 14)
@@ -250,12 +327,8 @@ internal class ClassicBotPolicy(
             2 -> 0.38 + (rankFrac * 0.17) + (kickerFrac * 0.03) // Pair
             else -> {
                 val base = 0.05 + (rankFrac * 0.20) + (kickerFrac * 0.06)
-                if (highRank == 14) {
-                    (base + 0.02 + (kickerFrac * 0.04)).coerceAtMost(0.36)
-                } else {
-                    base
-                }
-            } // High Card
+                if (highRank == 14) (base + 0.02 + (kickerFrac * 0.04)).coerceAtMost(0.36) else base
+            }
         }.coerceIn(0.0, 1.0)
     }
 
@@ -265,9 +338,18 @@ internal class ClassicBotPolicy(
         context: BotDecisionContext,
     ): TableSituation {
         val activeSeats = Engine.getActiveSeats(round)
-        val opponents = activeSeats.filter { it.id != seat.id }
-        val seenOpponents = opponents.count { it.seen }
-        val seenOpponentRatio = if (opponents.isEmpty()) 0.0 else seenOpponents.toDouble() / opponents.size.toDouble()
+        val activeHumans = activeSeats.filter { !it.isBot && it.id != seat.id }
+        // Analyze ONLY real human player(s) while any human is still active;
+        // once all humans pack, treat other active bots as human players.
+        val analyzedTargets =
+            if (activeHumans.isNotEmpty()) {
+                activeHumans
+            } else {
+                activeSeats.filter { it.id != seat.id }
+            }
+        val targetMode = if (activeHumans.isNotEmpty()) "human" else "bot-fallback"
+        val analyzedIds = analyzedTargets.map { it.id }.toSet()
+        val anyTargetSeen = analyzedTargets.any { it.seen }
 
         val maxPot = max(1, config.maxPotAmount)
         val potRatio = (context.potAmount.toDouble() / maxPot.toDouble()).coerceIn(0.0, 1.0)
@@ -278,33 +360,39 @@ internal class ClassicBotPolicy(
 
         var raiseCount = 0
         var blindTurns = 0
-        var recentOpponentAction: String? = null
+        var recentTargetAction: String? = null
+        var lastOwnAction: String? = null
         for (entry in round.actionLog) {
+            if (entry.playerId == "system") continue
             if (entry.playerId == seat.id) {
-                if (entry.actionType == "blind") {
-                    blindTurns += 1
+                if (entry.actionType == "blind") blindTurns += 1
+                if (entry.actionType != "see" && entry.actionType != "boot" && entry.actionType != "dealer_tip") {
+                    lastOwnAction = entry.actionType
                 }
                 continue
             }
-            if (entry.playerId == "system") {
+            if (!analyzedIds.contains(entry.playerId)) {
+                // Ignore non-analyzed players (e.g. other bots while a real human is still active).
                 continue
             }
-            if (entry.actionType == "raise") {
-                raiseCount += 1
+            if (entry.actionType == "raise") raiseCount += 1
+            if (entry.actionType != "see" && entry.actionType != "boot" && entry.actionType != "dealer_tip") {
+                recentTargetAction = entry.actionType
             }
-            recentOpponentAction = entry.actionType
         }
 
         return TableSituation(
             activePlayers = max(2, context.activePlayerCount),
             headsUp = context.activePlayerCount <= 2,
+            targetMode = targetMode,
+            anyTargetSeen = anyTargetSeen,
             potRatio = potRatio,
             stackPressure = stackPressure,
             potOddsCost = potOddsCost,
             raiseCount = min(raiseCount, 6),
             blindTurns = blindTurns,
-            recentOpponentAction = recentOpponentAction,
-            seenOpponentRatio = seenOpponentRatio,
+            recentTargetAction = recentTargetAction,
+            lastOwnAction = lastOwnAction,
             sideShowOutcome = BotDecisionSupport.lastSideShowOutcome(round, seat.id),
         )
     }
@@ -317,9 +405,7 @@ internal class ClassicBotPolicy(
         for ((action, weight) in weights) {
             lastAction = action
             cumulative += weight
-            if (roll <= cumulative) {
-                return action
-            }
+            if (roll <= cumulative) return action
         }
         return lastAction
     }
@@ -334,12 +420,8 @@ internal class ClassicBotPolicy(
             expValues[action] = v
             sum += v
         }
-        val normalized = linkedMapOf<String, Double>()
         val safeSum = if (sum > 0.0) sum else utilities.size.toDouble()
-        for ((action, v) in expValues) {
-            normalized[action] = v / safeSum
-        }
-        return normalized
+        return expValues.mapValues { (_, v) -> v / safeSum }
     }
 
     private fun recordScores(
@@ -361,24 +443,30 @@ internal class ClassicBotPolicy(
         }
     }
 
-    /** Approximate zero-mean noise using Box-Muller transform from [randomSource]. */
     private fun centeredNoise(scale: Double): Double {
         val u1 = randomSource.nextDouble().coerceIn(1e-6, 1.0 - 1e-6)
         val u2 = randomSource.nextDouble()
-        val gaussian = kotlin.math.sqrt(-2.0 * ln(u1)) * kotlin.math.cos(2.0 * Math.PI * u2)
-        return (gaussian.coerceIn(-2.5, 2.5)) * scale
+        val gaussian = sqrt(-2.0 * ln(u1)) * cos(2.0 * Math.PI * u2)
+        return gaussian.coerceIn(-2.5, 2.5) * scale
     }
 
     private data class TableSituation(
         val activePlayers: Int,
         val headsUp: Boolean,
+        val targetMode: String,
+        val anyTargetSeen: Boolean,
         val potRatio: Double,
         val stackPressure: Double,
         val potOddsCost: Double,
         val raiseCount: Int,
         val blindTurns: Int,
-        val recentOpponentAction: String?,
-        val seenOpponentRatio: Double,
+        val recentTargetAction: String?,
+        val lastOwnAction: String?,
         val sideShowOutcome: String?,
     )
+
+    companion object {
+        private val HIGH_CARD_KEEP_RANKS = setOf(14, 13, 12, 11) // A, K, Q, J
+        private const val LOW_PAIR_POT_CAP = 0.50
+    }
 }

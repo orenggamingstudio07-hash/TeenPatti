@@ -1802,7 +1802,7 @@ internal class GameSmokeTest {
         round.status = "active"
         round.activePlayerIndex = 0
         setSeatCards(seat(service, "bot-1"), card("A", "spades"), card("K", "spades"), card("Q", "spades"))
-        setSeatCards(seat(service, "bot-2"), card("4", "clubs"), card("8", "diamonds"), card("9", "hearts"))
+        setSeatCards(seat(service, "bot-2"), card("7", "clubs"), card("8", "diamonds"), card("9", "hearts"))
 
         service.performAction("player-1", "pack", emptyMap())
         assertEquals("active", round.status)
@@ -1815,24 +1815,68 @@ internal class GameSmokeTest {
         scheduler.runLast()
         assertEquals("active", round.status)
 
-        // Both bots are seen, but pot hasn't reached the rolled threshold (80%) yet -> keep playing.
+        // Both bots are seen, but pot hasn't reached the rolled threshold (70%) yet -> keep playing.
         seat(service, "bot-1").seen = true
         seat(service, "bot-2").seen = true
-        round.botsOnlyShowdownPotPercent = 80
+        round.botsOnlyShowdownPotPercent = 70
         val belowTargetPot = (service.state.config.maxPotAmount * 50) / 100
         seat(service, "bot-1").totalContributed += belowTargetPot - round.potAmount
         round.potAmount = belowTargetPot
         scheduler.runLast()
         assertEquals("active", round.status)
 
-        // Once pot reaches 80% of maxPotAmount and both bots are seen, the next bot turn triggers the 2-player Show.
-        val atTargetPot = (service.state.config.maxPotAmount * 80) / 100
+        // Once pot reaches 70% of maxPotAmount and both bots are seen, the next bot turn triggers the 2-player Show.
+        val atTargetPot = (service.state.config.maxPotAmount * 70) / 100
         seat(service, "bot-1").totalContributed += atTargetPot - round.potAmount
         round.potAmount = atTargetPot
         scheduler.runLast()
         assertEquals("complete", round.status)
         assertEquals("bot-1", round.result!!.winnerId)
         assertEquals("show", round.lastAction?.actionType)
+    }
+
+    @Test
+    fun botsOnlyThresholdRollsWithin30To70AndMixesRaiseChaalPackByCards() {
+        val service = roundService(randomSource = org.teenpatti.server.common.AppRandomSource())
+        service.startRound(
+            listOf(
+                participant("player-1", "Human"),
+                botParticipant("bot-1", "Bot One", "raj"),
+                botParticipant("bot-2", "Bot Two", "captain"),
+            ),
+        )
+        val round = service.state.round!!
+        round.status = "active"
+        seat(service, "player-1").packed = true
+        val bot1 = seat(service, "bot-1").apply { seen = true; balance = 500_000 }
+        seat(service, "bot-2").apply { seen = true; balance = 500_000 }
+        round.activePlayerIndex = 1
+
+        val ensurePct = RoundTableService::class.java.getDeclaredMethod("ensureBotsOnlyShowdownPotPercent", RoundState::class.java)
+        ensurePct.isAccessible = true
+        val rolled = mutableSetOf<Int>()
+        repeat(60) {
+            round.botsOnlyShowdownPotPercent = null
+            val pct = ensurePct.invoke(service, round) as Int
+            assertTrue(pct in 30..70, "Expected bots-only pot percent in 30..70, got $pct")
+            rolled.add(pct)
+        }
+        assertTrue(rolled.size >= 3, "Expected varied thresholds in 30..70, got $rolled")
+        // Out-of-range persisted percent (e.g. 90%) is clamped by re-rolling into 30..70.
+        round.botsOnlyShowdownPotPercent = 90
+        assertTrue((ensurePct.invoke(service, round) as Int) in 30..70)
+
+        val chooseAction = RoundTableService::class.java.getDeclaredMethod("chooseBotsOnlyThresholdAction", RoundState::class.java, SeatState::class.java)
+        chooseAction.isAccessible = true
+        // Strong hand mixes raise & chaal.
+        setSeatCards(bot1, card("A", "spades"), card("A", "hearts"), card("A", "diamonds"))
+        val strongActions = (1..80).map { chooseAction.invoke(service, round, bot1) as String }.toSet()
+        assertEquals(setOf("raise", "chaal"), strongActions, "Expected strong bot-only hand to mix raise/chaal, got $strongActions")
+
+        // Weak hand mixes pack / chaal / raise instead of always playing chaal.
+        setSeatCards(bot1, card("2", "spades"), card("5", "hearts"), card("7", "clubs"))
+        val weakActions = (1..120).map { chooseAction.invoke(service, round, bot1) as String }.toSet()
+        assertTrue(weakActions.containsAll(setOf("pack", "chaal", "raise")), "Expected weak bot-only hand to mix pack/chaal/raise, got $weakActions")
     }
 
     @Test

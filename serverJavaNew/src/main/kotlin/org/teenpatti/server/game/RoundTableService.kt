@@ -825,13 +825,16 @@ internal class RoundTableService(
         return minOf(requestedAmount, seat.balance)
     }
 
-    private fun ensureBotsOnlyShowdownPotPercent(round: RoundState): Int =
-        round.botsOnlyShowdownPotPercent
-            ?: BOTS_ONLY_SHOWDOWN_POT_PERCENTS[randomSource.nextInt(BOTS_ONLY_SHOWDOWN_POT_PERCENTS.size)]
-                .also {
-                    round.botsOnlyShowdownPotPercent = it
-                    persistState()
-                }
+    private fun ensureBotsOnlyShowdownPotPercent(round: RoundState): Int {
+        val current = round.botsOnlyShowdownPotPercent
+        if (current != null && current in BOTS_ONLY_MIN_POT_PERCENT..BOTS_ONLY_MAX_POT_PERCENT) {
+            return current
+        }
+        val rolled = BOTS_ONLY_SHOWDOWN_POT_PERCENTS[randomSource.nextInt(BOTS_ONLY_SHOWDOWN_POT_PERCENTS.size)]
+        round.botsOnlyShowdownPotPercent = rolled
+        persistState()
+        return rolled
+    }
 
     private fun isBotsOnlyShowdownThresholdPending(round: RoundState): Boolean {
         val activeSeats = Engine.getActiveSeats(round)
@@ -1772,18 +1775,78 @@ internal class RoundTableService(
                     }
                     var chosenAction = decideBotAction(seat)
                     if (chosenAction == "show" && isBotsOnlyShowdownThresholdPending(currentRound)) {
-                        val legal = determineLegalTurnActions(currentRound, seat, currentRound.activePlayerIndex)
-                        chosenAction =
-                            when {
-                                legal.contains("chaal") -> "chaal"
-                                legal.contains("blind") -> "blind"
-                                else -> "pack"
-                            }
+                        chosenAction = chooseBotsOnlyThresholdAction(currentRound, seat)
                     }
                     performAction(seat.id, chosenAction, emptyMap())
                 }
             }
         botTimers.add(task)
+    }
+
+    /**
+     * When only 2 bots remain active and pot is still below the rolled 30–70% target threshold,
+     * analyze the bot's own hand and pick a varied legal action (chaal / raise / pack) instead of
+     * always forcing chaal.
+     */
+    private fun chooseBotsOnlyThresholdAction(round: RoundState, seat: SeatState): String {
+        val legal = determineLegalTurnActions(round, seat, round.activePlayerIndex)
+        if (!seat.seen) {
+            return when {
+                legal.contains("see") && randomSource.nextDouble() < 0.45 -> "see"
+                legal.contains("blind") -> "blind"
+                legal.contains("see") -> "see"
+                else -> "pack"
+            }
+        }
+        val evaluation = Engine.evaluateSeatHand(seat, round, config)
+        val isMuflis = config.variant.id.equals("muflis", ignoreCase = true)
+        val highRank = evaluation.ranks.firstOrNull() ?: 8
+        val strengthBand =
+            if (isMuflis) {
+                when {
+                    evaluation.category == 1 && highRank <= 9 -> "strong"
+                    evaluation.category == 1 -> "medium"
+                    else -> "weak"
+                }
+            } else {
+                when (evaluation.category) {
+                    6, 5, 4 -> "strong"
+                    3, 2 -> "medium"
+                    else -> if (highRank >= 12) "medium" else "weak"
+                }
+            }
+
+        val canRaise = legal.contains("raise")
+        val canChaal = legal.contains("chaal")
+        val canPack = legal.contains("pack")
+        val roll = randomSource.nextDouble()
+
+        return when (strengthBand) {
+            "strong" ->
+                when {
+                    canRaise && roll < 0.55 -> "raise"
+                    canChaal -> "chaal"
+                    canRaise -> "raise"
+                    else -> "pack"
+                }
+            "medium" ->
+                when {
+                    canRaise && roll < 0.35 -> "raise"
+                    canChaal && roll < 0.85 -> "chaal"
+                    canPack && roll >= 0.85 -> "pack"
+                    canChaal -> "chaal"
+                    canRaise -> "raise"
+                    else -> "pack"
+                }
+            else ->
+                when {
+                    canPack && roll < 0.40 -> "pack"
+                    canRaise && roll < 0.58 -> "raise"
+                    canChaal -> "chaal"
+                    canPack -> "pack"
+                    else -> "pack"
+                }
+        }
     }
 
     private fun logTimerScheduled(timerType: String, delayMs: Long, round: RoundState) {
@@ -2105,6 +2168,8 @@ internal class RoundTableService(
         const val SIDE_SHOW_RESULT_TTL_MS = 15_000L
         const val NEXT_ROUND_DECISION_WINDOW_MS = 15_000L
         const val AGGREGATE_LEASE_DURATION_MS = 30_000L
-        val BOTS_ONLY_SHOWDOWN_POT_PERCENTS = listOf(50, 60, 70, 80, 100)
+        const val BOTS_ONLY_MIN_POT_PERCENT = 30
+        const val BOTS_ONLY_MAX_POT_PERCENT = 70
+        val BOTS_ONLY_SHOWDOWN_POT_PERCENTS = listOf(30, 40, 50, 60, 70)
     }
 }

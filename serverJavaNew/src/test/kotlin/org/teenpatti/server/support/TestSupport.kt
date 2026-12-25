@@ -330,12 +330,35 @@ internal class InMemoryRoundHistoryRepository : RoundHistoryRepository {
     override fun loadRoundsForAggregate(aggregateType: String, aggregateId: String, limit: Int): List<RoundHistoryEntry> =
         entries.filter { it.aggregateType == aggregateType && it.aggregateId == aggregateId }.take(limit)
 
-    override fun listRecentRoundsForParticipants(participantIds: List<String>, offset: Int, limit: Int): List<RoundHistoryEntry> =
+    override fun listRecentRoundsForParticipants(
+        participantIds: List<String>,
+        offset: Int,
+        limit: Int,
+        variantId: String?,
+        sinceIso: String?,
+    ): List<RoundHistoryEntry> {
+        val normalizedVariant = variantId?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+        val filtered =
+            entries
+                .filter { entry -> entry.participants.any { participantIds.contains(it.id) } }
+                .filter { entry -> normalizedVariant == null || entry.variantId.equals(normalizedVariant, ignoreCase = true) }
+                .filter { entry -> sinceIso.isNullOrBlank() || (entry.settledAt ?: "") >= sinceIso }
+                .sortedByDescending { it.settledAt ?: "" }
+                .drop(offset.coerceAtLeast(0))
+        return if (limit > 0) filtered.take(limit) else filtered
+    }
+
+    override fun listRoundIdsForParticipantsAndVariant(
+        participantIds: List<String>,
+        variantId: String,
+        sinceIso: String?,
+    ): Set<String> =
         entries
             .filter { entry -> entry.participants.any { participantIds.contains(it.id) } }
-            .sortedByDescending { it.settledAt ?: "" }
-            .drop(offset)
-            .take(limit)
+            .filter { entry -> entry.variantId.equals(variantId.trim(), ignoreCase = true) }
+            .filter { entry -> sinceIso.isNullOrBlank() || (entry.settledAt ?: "") >= sinceIso }
+            .map { it.id }
+            .toSet()
 }
 
 internal class InMemoryTableRepository : TableAggregateRepository {

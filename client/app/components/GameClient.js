@@ -1444,7 +1444,11 @@ export default function GameClient({
     }
 
     if (actionId === "history") {
-      router.replace(withLaunchQuery("/transactions/history"));
+      const targetVariant = variant || "";
+      const historyPath = targetVariant
+        ? `/transactions/history?variant=${encodeURIComponent(targetVariant)}`
+        : "/transactions/history";
+      router.replace(withLaunchQuery(historyPath));
       return;
     }
 

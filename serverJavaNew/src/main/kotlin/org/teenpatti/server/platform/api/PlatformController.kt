@@ -91,19 +91,19 @@ internal class PlatformController(
     @PostMapping("/transactions/debit")
     fun debitTransactions(@RequestBody body: PlatformTransactionHistoryRequest): Map<String, Any?> {
         val session = authenticatePlatformSession(body)
-        return ApiSupport.ok(platformWalletService.listTransactionHistory(session.userId, "debit", body.offset ?: 0, body.limit ?: 20))
+        return ApiSupport.ok(platformWalletService.listTransactionHistory(session.userId, "debit", body.offset ?: 0, body.limit ?: 0, body.variant))
     }
 
     @PostMapping("/transactions/credit")
     fun creditTransactions(@RequestBody body: PlatformTransactionHistoryRequest): Map<String, Any?> {
         val session = authenticatePlatformSession(body)
-        return ApiSupport.ok(platformWalletService.listTransactionHistory(session.userId, "credit", body.offset ?: 0, body.limit ?: 20))
+        return ApiSupport.ok(platformWalletService.listTransactionHistory(session.userId, "credit", body.offset ?: 0, body.limit ?: 0, body.variant))
     }
 
     @PostMapping("/history/rounds")
     fun roundHistory(@RequestBody body: PlatformRoundHistoryRequest): Map<String, Any?> {
         val session = authenticatePlatformSession(body)
-        return ApiSupport.ok(platformWalletService.listRoundHistory(session.userId, body.offset ?: 0, body.limit ?: 20))
+        return ApiSupport.ok(platformWalletService.listRoundHistory(session.userId, body.offset ?: 0, body.limit ?: 0, body.variant))
     }
 
     private fun authenticatePlatformSession(body: PlatformLaunchRequest): PlatformSession {
@@ -249,6 +249,7 @@ internal class PlatformTransactionHistoryRequest(
     override val gameId: Int? = null,
     val offset: Int? = null,
     val limit: Int? = null,
+    val variant: String? = null,
     override val gid: Any? = null,
     override val partnerCode: String? = null,
     override val partner_code: String? = null,
@@ -267,6 +268,7 @@ internal class PlatformRoundHistoryRequest(
     override val gameId: Int? = null,
     val offset: Int? = null,
     val limit: Int? = null,
+    val variant: String? = null,
     override val gid: Any? = null,
     override val partnerCode: String? = null,
     override val partner_code: String? = null,

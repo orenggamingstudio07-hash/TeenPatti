@@ -78,10 +78,13 @@ internal class PublicBotDecisionEngine(
         if (context.activePlayerCount != 2) {
             return
         }
-        // Against a real human player in Classic, a seen bot holding High Card WITHOUT an Ace must pack (not show).
-        if (seatSeen && shouldPackHighCardWithoutAceHeadsUpVsHuman(round, seat, context)) {
-            context.chosenAction = "pack"
-            context.rationale = "Heads-up vs human: High Card without Ace packs instead of calling show."
+        // ClassicBotPolicy handles its own heads-up rules (pack without Ace, play Color/Pairs up to
+        // their 50% / 60-70% pot cap before calling show). Don't override its seen decision to show.
+        if (seatSeen && config.variant.id.equals("classic", ignoreCase = true)) {
+            if (shouldPackHighCardWithoutAceHeadsUpVsHuman(round, seat, context)) {
+                context.chosenAction = "pack"
+                context.rationale = "Heads-up vs human: High Card without Ace packs instead of calling show."
+            }
             return
         }
         if (seatSeen && context.legalActions.contains("show")) {

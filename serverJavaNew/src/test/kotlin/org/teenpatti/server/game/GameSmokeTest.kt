@@ -718,6 +718,23 @@ internal class GameSmokeTest {
         val highPotActions = (1..30).map { invokeDecideBotDecision(hcMulti, hcBot).chosenAction }.toSet()
         assertTrue(highPotActions.all { it in setOf("show", "sideshow", "pack") }, "Expected exit at >=70% pot for high pair, got $highPotActions")
 
+        // 5b. Heads-up Color / high pair MUST play raise/chaal below 60% pot (not force show early), then show at >=70%.
+        val huHighPair = roundService(config = config, randomSource = rng)
+        huHighPair.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Bot1", "raj")))
+        huHighPair.state.round!!.status = "active"
+        setActivePlayer(huHighPair, "public-bot-1")
+        val huBot = seat(huHighPair, "public-bot-1")
+        huBot.seen = true
+        seat(huHighPair, "player-1").seen = true
+        huHighPair.state.round!!.potAmount = 2_000
+        setSeatCards(huBot, card("Q", "spades"), card("Q", "hearts"), card("4", "clubs"))
+        val huBelowCap = (1..80).map { invokeDecideBotDecision(huHighPair, huBot).chosenAction }.toSet()
+        assertEquals(setOf("raise", "chaal"), huBelowCap, "Expected heads-up high pair below 60% pot to mix raise/chaal, got $huBelowCap")
+        huHighPair.state.round!!.potAmount = 7_500
+        repeat(20) {
+            assertEquals("show", invokeDecideBotDecision(huHighPair, huBot).chosenAction, "Expected heads-up high pair at >=70% pot to show")
+        }
+
         // 6. Low pair (2..10) mixes below 50% pot and exits at >= 50%.
         hcMulti.state.round!!.potAmount = 2_000
         setSeatCards(hcBot, card("6", "spades"), card("6", "hearts"), card("4", "clubs"))

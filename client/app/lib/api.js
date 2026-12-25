@@ -247,7 +247,7 @@ export function createPlatformPublicSession(tokenOrSession, gameId, clientSeed, 
   );
 }
 
-export function fetchPlatformDebitTransactions(tokenOrSession, gameId, offset = 0, limit = 20) {
+export function fetchPlatformDebitTransactions(tokenOrSession, gameId, offset = 0, limit = null, variant = null) {
   return request(
     "/platform/transactions/debit",
     {
@@ -255,14 +255,15 @@ export function fetchPlatformDebitTransactions(tokenOrSession, gameId, offset = 
       body: JSON.stringify({
         ...buildPlatformSessionPayload(tokenOrSession, gameId),
         offset,
-        limit,
+        ...(typeof limit === "number" && limit > 0 ? { limit } : {}),
+        ...(variant ? { variant } : {}),
       }),
     },
     null,
   );
 }
 
-export function fetchPlatformCreditTransactions(tokenOrSession, gameId, offset = 0, limit = 20) {
+export function fetchPlatformCreditTransactions(tokenOrSession, gameId, offset = 0, limit = null, variant = null) {
   return request(
     "/platform/transactions/credit",
     {
@@ -270,14 +271,15 @@ export function fetchPlatformCreditTransactions(tokenOrSession, gameId, offset =
       body: JSON.stringify({
         ...buildPlatformSessionPayload(tokenOrSession, gameId),
         offset,
-        limit,
+        ...(typeof limit === "number" && limit > 0 ? { limit } : {}),
+        ...(variant ? { variant } : {}),
       }),
     },
     null,
   );
 }
 
-export function fetchPlatformRoundHistory(tokenOrSession, gameId, offset = 0, limit = 20) {
+export function fetchPlatformRoundHistory(tokenOrSession, gameId, offset = 0, limit = null, variant = null) {
   return request(
     "/platform/history/rounds",
     {
@@ -285,7 +287,8 @@ export function fetchPlatformRoundHistory(tokenOrSession, gameId, offset = 0, li
       body: JSON.stringify({
         ...buildPlatformSessionPayload(tokenOrSession, gameId),
         offset,
-        limit,
+        ...(typeof limit === "number" && limit > 0 ? { limit } : {}),
+        ...(variant ? { variant } : {}),
       }),
     },
     null,

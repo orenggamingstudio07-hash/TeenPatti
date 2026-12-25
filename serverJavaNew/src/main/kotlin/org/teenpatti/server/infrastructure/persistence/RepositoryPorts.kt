@@ -40,7 +40,19 @@ internal interface RoundHistoryRepository {
 
     fun loadRoundsForAggregate(aggregateType: String, aggregateId: String, limit: Int): List<RoundHistoryEntry>
 
-    fun listRecentRoundsForParticipants(participantIds: List<String>, offset: Int, limit: Int): List<RoundHistoryEntry>
+    fun listRecentRoundsForParticipants(
+        participantIds: List<String>,
+        offset: Int,
+        limit: Int,
+        variantId: String? = null,
+        sinceIso: String? = null,
+    ): List<RoundHistoryEntry>
+
+    fun listRoundIdsForParticipantsAndVariant(
+        participantIds: List<String>,
+        variantId: String,
+        sinceIso: String? = null,
+    ): Set<String>
 }
 
 internal class WalletTransaction {
@@ -70,7 +82,14 @@ internal interface WalletTransactionRepository {
 
     fun listPendingCredits(limit: Int): List<WalletTransaction>
 
-    fun listRecentTransactions(platformUserId: String, txnType: String, offset: Int, limit: Int): List<WalletTransaction>
+    fun listRecentTransactions(
+        platformUserId: String,
+        txnType: String,
+        offset: Int,
+        limit: Int,
+        sinceIso: String? = null,
+        roundIds: Set<String>? = null,
+    ): List<WalletTransaction>
 
     fun listPlayerIdsForPlatformUser(platformUserId: String): List<String>
 }

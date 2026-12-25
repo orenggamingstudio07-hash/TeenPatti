@@ -540,6 +540,51 @@ internal class PlatformIntegrationSmokeTest {
     }
 
     @Test
+    fun historyFiltersByVariantEnforcesSevenDayRetentionAndRemovesCountLimit() {
+        val walletRepository = InMemoryWalletTransactionRepository()
+        val roundRepository = InMemoryRoundHistoryRepository()
+        val clock = org.teenpatti.server.MutableClock() // starts at 2026-01-01T00:00:00Z
+        val wallet = PlatformWalletService(platformEnv("http://127.0.0.1:1"), walletRepository, roundRepository, clock)
+
+        // Advance clock to 2026-01-10 so 2026-01-01 is > 7 days ago.
+        clock.advanceMillis(9L * 24L * 60L * 60L * 1_000L)
+
+        // 1 expired classic round (9 days old) + 65 recent classic rounds + 5 recent flipper rounds.
+        roundRepository.appendRound(roundHistoryEntry("classic-expired", "p1", true, 100, 200, 0).also { it.variantId = "classic"; it.settledAt = "2026-01-01T00:00:00Z" })
+        walletRepository.save(walletTransaction("debit-expired", "u1", "debit", "2026-01-01T00:00:00Z", "Old debit", roundId = "classic-expired").also { it.playerId = "p1" })
+
+        repeat(65) { i ->
+            val ts = "2026-01-09T00:${(i % 60).toString().padStart(2, '0')}:00Z"
+            val rid = "classic-$i"
+            roundRepository.appendRound(roundHistoryEntry(rid, "p1", true, 100, 200, 0).also { it.variantId = "classic"; it.settledAt = ts })
+            walletRepository.save(walletTransaction("debit-c-$i", "u1", "debit", ts, "Classic debit", roundId = rid).also { it.playerId = "p1" })
+        }
+        repeat(5) { i ->
+            val ts = "2026-01-09T01:0$i:00Z"
+            val rid = "flipper-$i"
+            roundRepository.appendRound(roundHistoryEntry(rid, "p1", true, 100, 200, 0).also { it.variantId = "flipper"; it.settledAt = ts })
+            walletRepository.save(walletTransaction("debit-f-$i", "u1", "debit", ts, "Flipper debit", roundId = rid).also { it.playerId = "p1" })
+        }
+
+        // No limit (0): returns ALL 65 recent classic rounds (excluding expired and flipper).
+        val classicRounds = wallet.listRoundHistory("u1", offset = 0, limit = 0, variantId = "classic")
+        assertEquals(65, classicRounds.items.size)
+        assertEquals(false, classicRounds.hasMore)
+        assertEquals(true, classicRounds.items.all { it.variantId == "classic" })
+
+        val flipperRounds = wallet.listRoundHistory("u1", offset = 0, limit = 0, variantId = "flipper")
+        assertEquals(5, flipperRounds.items.size)
+        assertEquals(true, flipperRounds.items.all { it.variantId == "flipper" })
+
+        val classicDebits = wallet.listTransactionHistory("u1", "debit", offset = 0, limit = 0, variantId = "classic")
+        assertEquals(65, classicDebits.items.size)
+        assertEquals(false, classicDebits.hasMore)
+
+        val flipperDebits = wallet.listTransactionHistory("u1", "debit", offset = 0, limit = 0, variantId = "flipper")
+        assertEquals(5, flipperDebits.items.size)
+    }
+
+    @Test
     fun debitCreditAndRoundHistoryAuthenticateVia2051Balance() {
         withPlatformServer { server ->
             server.respondJson("/api/v1/wallet/balance") {
@@ -968,12 +1013,26 @@ private class InMemoryWalletTransactionRepository : WalletTransactionRepository 
     override fun listPendingCredits(limit: Int): List<WalletTransaction> =
         transactions.values.filter { it.txnType == "credit" && it.status != "applied" }.take(limit)
 
-    override fun listRecentTransactions(platformUserId: String, txnType: String, offset: Int, limit: Int): List<WalletTransaction> =
-        transactions.values
-            .filter { it.platformUserId == platformUserId && it.txnType == txnType }
-            .sortedByDescending { it.updatedAt ?: "" }
-            .drop(offset)
-            .take(limit)
+    override fun listRecentTransactions(
+        platformUserId: String,
+        txnType: String,
+        offset: Int,
+        limit: Int,
+        sinceIso: String?,
+        roundIds: Set<String>?,
+    ): List<WalletTransaction> {
+        if (roundIds != null && roundIds.isEmpty()) {
+            return emptyList()
+        }
+        val filtered =
+            transactions.values
+                .filter { it.platformUserId == platformUserId && it.txnType == txnType }
+                .filter { sinceIso.isNullOrBlank() || (it.updatedAt ?: "") >= sinceIso }
+                .filter { roundIds == null || roundIds.contains(it.roundId) }
+                .sortedByDescending { it.updatedAt ?: "" }
+                .drop(offset.coerceAtLeast(0))
+        return if (limit > 0) filtered.take(limit) else filtered
+    }
 
     override fun listPlayerIdsForPlatformUser(platformUserId: String): List<String> =
         transactions.values

@@ -294,7 +294,7 @@ function createEmptyState() {
   };
 }
 
-async function fetchTabPage(tabId, launchContext, offset, limit = 20) {
+async function fetchTabPage(tabId, launchContext, offset, limit = null) {
   if (tabId === "debit") {
     return fetchPlatformDebitTransactions(launchContext, launchContext.gameId, offset, limit);
   }
@@ -337,7 +337,7 @@ export default function PlatformTransactionHistoryScreen({ initialTab = "rounds"
     }
 
     try {
-      const response = await fetchTabPage(tabId, launchContext, offset, 20);
+      const response = await fetchTabPage(tabId, launchContext, offset, null);
       setState((current) => ({
         loading: false,
         loadingMore: false,

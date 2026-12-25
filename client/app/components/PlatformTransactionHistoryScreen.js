@@ -296,14 +296,22 @@ function createEmptyState() {
   };
 }
 
-async function fetchTabPage(tabId, launchContext, offset, limit = 20) {
+async function fetchTabPage(tabId, launchContext, offset, limit = null, variant = null) {
   if (tabId === "debit") {
-    return fetchPlatformDebitTransactions(launchContext, launchContext.gameId, offset, limit);
+    return fetchPlatformDebitTransactions(launchContext, launchContext.gameId, offset, limit, variant);
   }
   if (tabId === "credit") {
-    return fetchPlatformCreditTransactions(launchContext, launchContext.gameId, offset, limit);
+    return fetchPlatformCreditTransactions(launchContext, launchContext.gameId, offset, limit, variant);
   }
-  return fetchPlatformRoundHistory(launchContext, launchContext.gameId, offset, limit);
+  return fetchPlatformRoundHistory(launchContext, launchContext.gameId, offset, limit, variant);
+}
+
+function resolveHistoryVariant() {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  const value = new URLSearchParams(window.location.search).get("variant");
+  return value ? value.trim().toLowerCase() : null;
 }
 
 export default function PlatformTransactionHistoryScreen({ initialTab = "rounds" }) {
@@ -340,7 +348,7 @@ export default function PlatformTransactionHistoryScreen({ initialTab = "rounds"
     }
 
     try {
-      const response = await fetchTabPage(tabId, launchContext, offset, 20);
+      const response = await fetchTabPage(tabId, launchContext, offset, null, resolveHistoryVariant());
       setState((current) => ({
         loading: false,
         loadingMore: false,

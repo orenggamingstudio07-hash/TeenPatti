@@ -476,21 +476,45 @@ internal class PlatformWalletService @Autowired constructor(
         platformUserId: String,
         txnType: String,
         offset: Int = 0,
-        limit: Int = 50,
+        limit: Int = 0,
+        variantId: String? = null,
     ): WalletTransactionHistoryResponse {
         val normalizedTxnType = txnType.trim().lowercase()
         if (normalizedTxnType !in setOf("debit", "credit")) {
             throw AppException.badRequest("platform_transaction_type_invalid", "Unsupported transaction type: $txnType")
         }
         val normalizedOffset = offset.coerceAtLeast(0)
-        val normalizedLimit = limit.coerceIn(1, 50)
-        val rows = transactionRepository.listRecentTransactions(platformUserId, normalizedTxnType, normalizedOffset, normalizedLimit + 1)
+        val normalizedLimit = if (limit > 0) limit else 0
+        val normalizedVariant = variantId?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+        val sinceIso = historyCutoffIso()
+        val allowedRoundIds: Set<String>? =
+            if (normalizedVariant != null) {
+                val playerIds = transactionRepository.listPlayerIdsForPlatformUser(platformUserId)
+                if (playerIds.isEmpty()) {
+                    emptySet()
+                } else {
+                    roundHistoryRepository.listRoundIdsForParticipantsAndVariant(playerIds, normalizedVariant, sinceIso)
+                }
+            } else {
+                null
+            }
+        val queryLimit = if (normalizedLimit > 0) normalizedLimit + 1 else 0
+        val rows =
+            transactionRepository.listRecentTransactions(
+                platformUserId,
+                normalizedTxnType,
+                normalizedOffset,
+                queryLimit,
+                sinceIso,
+                allowedRoundIds,
+            )
         val response = WalletTransactionHistoryResponse()
         response.txnType = normalizedTxnType
         response.offset = normalizedOffset
-        response.hasMore = rows.size > normalizedLimit
+        response.hasMore = normalizedLimit > 0 && rows.size > normalizedLimit
+        val visibleRows = if (normalizedLimit > 0) rows.take(normalizedLimit) else rows
         response.items =
-            rows.take(normalizedLimit).map { transaction ->
+            visibleRows.map { transaction ->
                 WalletTransactionHistoryItem().also { item ->
                     item.txnId = transaction.txnId
                     item.roundId = transaction.roundId
@@ -510,23 +534,38 @@ internal class PlatformWalletService @Autowired constructor(
     fun listRoundHistory(
         platformUserId: String,
         offset: Int = 0,
-        limit: Int = 20,
+        limit: Int = 0,
+        variantId: String? = null,
     ): PlatformRoundHistoryResponse {
         val normalizedOffset = offset.coerceAtLeast(0)
-        val normalizedLimit = limit.coerceIn(1, 50)
+        val normalizedLimit = if (limit > 0) limit else 0
+        val normalizedVariant = variantId?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+        val sinceIso = historyCutoffIso()
         val playerIds = transactionRepository.listPlayerIdsForPlatformUser(platformUserId)
         val response = PlatformRoundHistoryResponse()
         response.offset = normalizedOffset
         if (playerIds.isEmpty()) {
             return response
         }
-        val rows = roundHistoryRepository.listRecentRoundsForParticipants(playerIds, normalizedOffset, normalizedLimit + 1)
-        response.hasMore = rows.size > normalizedLimit
-        response.items = rows.take(normalizedLimit).mapNotNull { entry -> entry.toPlatformRoundHistoryItem(playerIds) }
+        val queryLimit = if (normalizedLimit > 0) normalizedLimit + 1 else 0
+        val rows =
+            roundHistoryRepository.listRecentRoundsForParticipants(
+                playerIds,
+                normalizedOffset,
+                queryLimit,
+                normalizedVariant,
+                sinceIso,
+            )
+        response.hasMore = normalizedLimit > 0 && rows.size > normalizedLimit
+        val visibleRows = if (normalizedLimit > 0) rows.take(normalizedLimit) else rows
+        response.items = visibleRows.mapNotNull { entry -> entry.toPlatformRoundHistoryItem(playerIds) }
         response.count = response.items.size
         response.nextOffset = if (response.hasMore) normalizedOffset + response.items.size else null
         return response
     }
+
+    private fun historyCutoffIso(): String =
+        clockProvider.now().minus(7L, java.time.temporal.ChronoUnit.DAYS).toString()
 
     private fun skipsWallet(player: PlatformPlayerRef, amount: Int): Boolean =
         !env.platformEnabled || player.isBot || amount <= 0 || !player.walletLinked

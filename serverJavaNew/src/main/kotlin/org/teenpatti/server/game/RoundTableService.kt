@@ -1824,26 +1824,23 @@ internal class RoundTableService(
         return when (strengthBand) {
             "strong" ->
                 when {
-                    canRaise && roll < 0.55 -> "raise"
+                    canRaise && roll < 0.65 -> "raise"
                     canChaal -> "chaal"
                     canRaise -> "raise"
                     else -> "pack"
                 }
             "medium" ->
                 when {
-                    canRaise && roll < 0.35 -> "raise"
-                    canChaal && roll < 0.85 -> "chaal"
-                    canPack && roll >= 0.85 -> "pack"
+                    canRaise && roll < 0.45 -> "raise"
                     canChaal -> "chaal"
                     canRaise -> "raise"
                     else -> "pack"
                 }
             else ->
                 when {
-                    canPack && roll < 0.40 -> "pack"
-                    canRaise && roll < 0.58 -> "raise"
+                    canRaise && roll < 0.25 -> "raise"
                     canChaal -> "chaal"
-                    canPack -> "pack"
+                    canRaise -> "raise"
                     else -> "pack"
                 }
         }

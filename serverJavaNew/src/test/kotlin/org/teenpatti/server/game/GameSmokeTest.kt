@@ -447,28 +447,45 @@ internal class GameSmokeTest {
         )
         assertTrue(calmPackRate == 0.0, "Expected calm low pair under 50% pot cap not to pack, got $calmPackRate")
 
-        // Heads-up rule across Classic/AK47: never pack; when both players are seen, always call show.
-        // (Muflis and Flipper evaluate heads-up dynamically.)
-        listOf("classic", "ak47").forEach { variantId ->
-            val headsUp = roundService(config = testGameConfig(variantId), randomSource = org.teenpatti.server.common.AppRandomSource())
-            headsUp.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
-            headsUp.state.round!!.status = "active"
-            setActivePlayer(headsUp, "public-bot-1")
-            val bot = seat(headsUp, "public-bot-1")
-            bot.seen = true
-            seat(headsUp, "player-1").seen = true
-            setSeatCards(bot, card("2", "spades"), card("5", "hearts"), card("7", "clubs"))
-            repeat(20) {
-                assertEquals("show", invokeDecideBotDecision(headsUp, bot).chosenAction, "Expected heads-up bot in $variantId to always show")
-            }
+        // Heads-up rule:
+        // - In Classic vs human, High Card WITHOUT an Ace packs (instead of calling show); WITH an Ace calls show.
+        // - In AK47, heads-up still calls show when both players are seen and never packs.
+        val classicHeadsUp = roundService(config = testGameConfig("classic"), randomSource = org.teenpatti.server.common.AppRandomSource())
+        classicHeadsUp.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
+        classicHeadsUp.state.round!!.status = "active"
+        setActivePlayer(classicHeadsUp, "public-bot-1")
+        val classicBot = seat(classicHeadsUp, "public-bot-1")
+        classicBot.seen = true
+        seat(classicHeadsUp, "player-1").seen = true
+        setSeatCards(classicBot, card("2", "spades"), card("5", "hearts"), card("7", "clubs"))
+        repeat(20) {
+            assertEquals("pack", invokeDecideBotDecision(classicHeadsUp, classicBot).chosenAction, "Classic heads-up vs human without Ace must pack")
+        }
+        setSeatCards(classicBot, card("K", "spades"), card("9", "hearts"), card("4", "clubs"))
+        repeat(20) {
+            assertEquals("pack", invokeDecideBotDecision(classicHeadsUp, classicBot).chosenAction, "Classic heads-up vs human K-high without Ace must pack")
+        }
+        setSeatCards(classicBot, card("A", "spades"), card("5", "hearts"), card("7", "clubs"))
+        repeat(20) {
+            assertEquals("show", invokeDecideBotDecision(classicHeadsUp, classicBot).chosenAction, "Classic heads-up vs human with Ace must show")
+        }
 
-            // While opponent is still blind, show is locked and bot must still never pack.
-            seat(headsUp, "player-1").seen = false
-            repeat(20) {
-                val action = invokeDecideBotDecision(headsUp, bot).chosenAction
-                assertNotEquals("pack", action, "Heads-up bot in $variantId must never pack while opponent is blind")
-                assertNotEquals("show", action, "Heads-up bot in $variantId must not show while opponent is blind")
-            }
+        val ak47HeadsUp = roundService(config = testGameConfig("ak47"), randomSource = org.teenpatti.server.common.AppRandomSource())
+        ak47HeadsUp.startRound(listOf(participant("player-1", "Alpha"), botParticipant("public-bot-1", "Guest_100001", "raj")))
+        ak47HeadsUp.state.round!!.status = "active"
+        setActivePlayer(ak47HeadsUp, "public-bot-1")
+        val ak47Bot = seat(ak47HeadsUp, "public-bot-1")
+        ak47Bot.seen = true
+        seat(ak47HeadsUp, "player-1").seen = true
+        setSeatCards(ak47Bot, card("2", "spades"), card("5", "hearts"), card("7", "clubs"))
+        repeat(20) {
+            assertEquals("show", invokeDecideBotDecision(ak47HeadsUp, ak47Bot).chosenAction, "Expected heads-up bot in ak47 to always show")
+        }
+        seat(ak47HeadsUp, "player-1").seen = false
+        repeat(20) {
+            val action = invokeDecideBotDecision(ak47HeadsUp, ak47Bot).chosenAction
+            assertNotEquals("pack", action, "Heads-up bot in ak47 must never pack while opponent is blind")
+            assertNotEquals("show", action, "Heads-up bot in ak47 must not show while opponent is blind")
         }
     }
 
@@ -1868,15 +1885,18 @@ internal class GameSmokeTest {
 
         val chooseAction = RoundTableService::class.java.getDeclaredMethod("chooseBotsOnlyThresholdAction", RoundState::class.java, SeatState::class.java)
         chooseAction.isAccessible = true
-        // Strong hand mixes raise & chaal.
+        // Strong hand mixes raise & chaal with higher raise frequency.
         setSeatCards(bot1, card("A", "spades"), card("A", "hearts"), card("A", "diamonds"))
-        val strongActions = (1..80).map { chooseAction.invoke(service, round, bot1) as String }.toSet()
-        assertEquals(setOf("raise", "chaal"), strongActions, "Expected strong bot-only hand to mix raise/chaal, got $strongActions")
+        val strongSample = (1..200).map { chooseAction.invoke(service, round, bot1) as String }
+        assertEquals(setOf("raise", "chaal"), strongSample.toSet(), "Expected strong bot-only hand to mix raise/chaal, got ${strongSample.toSet()}")
 
-        // Weak hand mixes pack / chaal / raise instead of always playing chaal.
+        // Weak hand also mixes chaal & raise (not only chaal) with lower raise frequency than strong hand.
         setSeatCards(bot1, card("2", "spades"), card("5", "hearts"), card("7", "clubs"))
-        val weakActions = (1..120).map { chooseAction.invoke(service, round, bot1) as String }.toSet()
-        assertTrue(weakActions.containsAll(setOf("pack", "chaal", "raise")), "Expected weak bot-only hand to mix pack/chaal/raise, got $weakActions")
+        val weakSample = (1..200).map { chooseAction.invoke(service, round, bot1) as String }
+        assertEquals(setOf("raise", "chaal"), weakSample.toSet(), "Expected weak bot-only hand to mix chaal/raise, got ${weakSample.toSet()}")
+        val strongRaiseRate = strongSample.count { it == "raise" } / 200.0
+        val weakRaiseRate = weakSample.count { it == "raise" } / 200.0
+        assertTrue(strongRaiseRate > weakRaiseRate, "Expected strong hand to raise more often than weak hand (strong=$strongRaiseRate, weak=$weakRaiseRate)")
     }
 
     @Test

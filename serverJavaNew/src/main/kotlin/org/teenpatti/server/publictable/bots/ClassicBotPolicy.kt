@@ -179,7 +179,16 @@ internal class ClassicBotPolicy(
         }
 
         val pairRank = findPairRank(evaluation, seat)
+        val hasAce = ranks.any { it == 14 } || seat.cards.any { it.rank.equals("A", ignoreCase = true) }
         val hasHighFaceOrAce = ranks.any { it in HIGH_CARD_KEEP_RANKS }
+
+        // 0. Heads-up against a real human player: High Card WITHOUT Ace packs (never show).
+        if (situation.headsUp && situation.targetMode == "human" && evaluation.category == 1 && !hasAce && legal.contains("pack")) {
+            context.chosenAction = "pack"
+            context.rationale = "Classic (heads-up vs human): $label without Ace -> 'pack'."
+            BotDecisionSupport.addScore(context, "pack", 1.0, 0.0, 1.0, context.rationale)
+            return true
+        }
 
         // 1. Trail (6), Pure Sequence (5), Sequence (4): mix Raise & Chaal up to 100% of pot.
         if (evaluation.category in 4..6) {

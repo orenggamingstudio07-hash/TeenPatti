@@ -56,7 +56,7 @@ internal class PublicBotDecisionEngine(
 
         if (!seat.seen) {
             chooseUnseenTurn(round, seat, context)
-            enforceHeadsUpNoPackShowRule(context, seatSeen = false)
+            enforceHeadsUpNoPackShowRule(round, seat, context, seatSeen = false)
             if (context.chosenAction == "chaal" || context.chosenAction == "raise") {
                 context.chosenAction = listOf("blind", "see", "pack").firstOrNull { context.legalActions.contains(it) } ?: "pack"
                 context.rationale = "Unseen guard: bots cannot play chaal or raise before seeing cards."
@@ -65,12 +65,23 @@ internal class PublicBotDecisionEngine(
         }
 
         chooseSeenTurn(round, seat, actorIndex, context)
-        enforceHeadsUpNoPackShowRule(context, seatSeen = true)
+        enforceHeadsUpNoPackShowRule(round, seat, context, seatSeen = true)
         return context
     }
 
-    private fun enforceHeadsUpNoPackShowRule(context: BotDecisionContext, seatSeen: Boolean) {
+    private fun enforceHeadsUpNoPackShowRule(
+        round: RoundState,
+        seat: SeatState,
+        context: BotDecisionContext,
+        seatSeen: Boolean,
+    ) {
         if (context.activePlayerCount != 2) {
+            return
+        }
+        // Against a real human player in Classic, a seen bot holding High Card WITHOUT an Ace must pack (not show).
+        if (seatSeen && shouldPackHighCardWithoutAceHeadsUpVsHuman(round, seat, context)) {
+            context.chosenAction = "pack"
+            context.rationale = "Heads-up vs human: High Card without Ace packs instead of calling show."
             return
         }
         if (seatSeen && context.legalActions.contains("show")) {
@@ -84,6 +95,29 @@ internal class PublicBotDecisionEngine(
                 context.rationale = "Heads-up: bot never packs; continuing with '$fallback' until show is legal."
             }
         }
+    }
+
+    private fun shouldPackHighCardWithoutAceHeadsUpVsHuman(
+        round: RoundState,
+        seat: SeatState,
+        context: BotDecisionContext,
+    ): Boolean {
+        if (!config.variant.id.equals("classic", ignoreCase = true)) {
+            return false
+        }
+        if (!context.legalActions.contains("pack")) {
+            return false
+        }
+        val activeOpponents = Engine.getActiveSeats(round).filter { it.id != seat.id }
+        if (activeOpponents.size != 1 || activeOpponents.first().isBot) {
+            return false
+        }
+        val evaluation = evaluateOwnSeenHand(seat, context.visibleState)
+        if (evaluation.category != 1) {
+            return false
+        }
+        val hasAce = seat.cards.any { it.rank.equals("A", ignoreCase = true) } || evaluation.ranks.any { it == 14 }
+        return !hasAce
     }
 
     fun decideSideShowResponse(round: RoundState, seat: SeatState): BotDecisionContext {
